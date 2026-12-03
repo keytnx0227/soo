@@ -8,7 +8,7 @@ export function buildPopup() {
     root.dataset.activeTab = 'summary';
     root.innerHTML = `
         <header class="stsm-app-header">
-            <h2 class="stsm-app-title">Chat Summarizer</h2>
+            <h2 class="stsm-app-title"><i class="stsm-app-mark" aria-hidden="true"></i>Chat Summarizer</h2>
             <div class="stsm-extension-status" role="status" aria-live="polite">
             <span class="stsm-extension-status-face" aria-hidden="true">◕‿◕</span>
             <div class="stsm-extension-status-copy">
@@ -46,60 +46,55 @@ export function buildPopup() {
         </div>
 
         <section id="stsm-panel-summary" class="stsm-panel" role="tabpanel">
-            <div class="stsm-summary-status" aria-label="요약 현황">
-                <div class="stsm-summary-status-title">
-                    <span>요약 현황</span>
-                    <button id="stsm-open-coverage-map" class="menu_button interactable" type="button" title="채팅방 요약 현황 보기">
-                        <i class="fa-solid fa-chart-simple" aria-hidden="true"></i>
-                        <span>현황 보기</span>
-                    </button>
-                </div>
-                <div class="stsm-summary-status-metrics">
-                    <div class="stsm-summary-status-item">
-                        <span>전체 메시지</span>
-                        <strong id="stsm-status-total">0</strong>
-                    </div>
-                    <div class="stsm-summary-status-item">
-                        <span>요약된 메시지</span>
-                        <strong id="stsm-status-summarized">0</strong>
-                    </div>
-                    <div class="stsm-summary-status-item">
-                        <span>마지막 요약 ID</span>
-                        <strong id="stsm-status-last-id">-</strong>
-                    </div>
-                </div>
-            </div>
+            <div class="stsm-summary-workspace">
             <div class="stsm-summary-toolbar">
+                <h3 class="stsm-workspace-title">새 요약</h3>
                 <div class="stsm-range-field">
-                    <span>요약 범위 지정</span>
                     <div class="stsm-summary-input-row">
                         <div class="stsm-range-inputs">
                             <div class="stsm-range-column">
-                                <input id="stsm-range-start" class="text_pole" type="number" min="0" placeholder="시작 ID" aria-label="요약 시작 채팅 ID" />
+                                <label for="stsm-range-start">시작 ID</label>
+                                <input id="stsm-range-start" class="text_pole" type="number" min="0" placeholder="0" aria-label="요약 시작 채팅 ID" />
                                 <button id="stsm-range-after-last" class="menu_button interactable" type="button">최근 요약 다음</button>
                             </div>
-                            <span class="stsm-range-separator" aria-hidden="true">~</span>
+                            <span class="stsm-range-separator" aria-hidden="true">–</span>
                             <div class="stsm-range-column">
-                                <input id="stsm-range-end" class="text_pole" type="number" min="0" placeholder="종료 ID" aria-label="요약 종료 채팅 ID" />
+                                <label for="stsm-range-end">종료 ID</label>
+                                <input id="stsm-range-end" class="text_pole" type="number" min="0" placeholder="0" aria-label="요약 종료 채팅 ID" />
                                 <div class="stsm-range-chunk-actions">
                                     <button id="stsm-range-chunk-minus" class="menu_button interactable" type="button">− 청크</button>
                                     <button id="stsm-range-chunk-plus" class="menu_button interactable" type="button">+ 청크</button>
                                 </div>
                             </div>
                         </div>
-                        <div class="stsm-summary-execution-actions">
+                    </div>
+                </div>
+                <div class="stsm-generation-options">
+                    <label title="최근 요약 5개는 체크 여부와 관계없이 채팅별로 자동 보관됩니다."><input id="stsm-generation-chat" type="checkbox" /> 생성 후 대화 열기</label>
+                    <div class="stsm-summary-execution-actions">
                             <button id="stsm-summarize" class="menu_button interactable" type="button">요약하기</button>
                             <button id="stsm-cancel-summary" class="menu_button interactable" type="button" hidden>
                                 <i class="fa-solid fa-stop" aria-hidden="true"></i>
                                 <span>중단</span>
                             </button>
-                        </div>
                     </div>
                 </div>
             </div>
-            <div class="stsm-generation-options">
-                <label title="최근 요약 5개는 체크 여부와 관계없이 채팅별로 자동 보관됩니다. 체크하면 생성 후 대화창을 바로 엽니다. 상담 내역은 나중에 이어가기로 별도 저장해주세요."><input id="stsm-generation-chat" type="checkbox" /> 생성 후 바로 대화 열기</label>
-                <button id="stsm-generation-resume" class="menu_button" type="button" title="자동 보관된 최근 5개 요약과 직접 저장한 대화"><i class="fa-solid fa-comments" aria-hidden="true"></i> 이어가기</button>
+            <section class="stsm-summary-status" aria-label="요약 현황">
+                <div class="stsm-summary-status-title">
+                    <h3>요약 현황</h3>
+                    <button id="stsm-open-coverage-map" class="menu_button interactable" type="button" title="채팅방 요약 현황 보기">
+                        <span>현황 보기</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <dl class="stsm-summary-status-metrics">
+                    <div class="stsm-summary-status-item"><dt>전체 메시지</dt><dd id="stsm-status-total">0</dd></div>
+                    <div class="stsm-summary-status-item"><dt>요약된 메시지</dt><dd id="stsm-status-summarized">0</dd></div>
+                    <div class="stsm-summary-status-item"><dt>마지막 요약 ID</dt><dd id="stsm-status-last-id">-</dd></div>
+                </dl>
+                <progress id="stsm-summary-coverage" aria-label="요약된 메시지 비율" max="1" value="0"></progress>
+                <button id="stsm-generation-resume" class="menu_button" type="button" title="자동 보관된 최근 5개 요약과 직접 저장한 대화"><i class="fa-solid fa-comments" aria-hidden="true"></i> 대화 이어가기</button>
+            </section>
             </div>
             <details class="stsm-summary-config">
                 <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> 요약 사용 설정</summary>
@@ -227,18 +222,18 @@ export function buildPopup() {
                 <div class="stsm-records-toolbar-actions">
                     <button id="stsm-open-compression" class="menu_button interactable" type="button" title="압축하기" aria-label="압축하기">
                         <i class="fa-solid fa-compress" aria-hidden="true"></i>
-                        <span>압축하기</span>
+                        <span>압축</span>
                     </button>
                     <button id="stsm-preview-summary-context" class="menu_button interactable" type="button" title="미리보기" aria-label="미리보기">
                         <i class="fa-solid fa-eye"></i>
-                        <span>미리보기</span>
+                        <span>합본</span>
                     </button>
                     <button id="stsm-memory-conversation" class="menu_button interactable" type="button" title="기억과 대화" aria-label="기억과 대화">
-                        <i class="fa-solid fa-comments" aria-hidden="true"></i><span>기억과 대화</span>
+                        <i class="fa-solid fa-comments" aria-hidden="true"></i><span>대화</span>
                     </button>
                     <button id="stsm-adjust-record-ranges" class="menu_button interactable" type="button" title="범위 일괄 교정" aria-label="범위 일괄 교정">
                         <i class="fa-solid fa-arrows-left-right"></i>
-                        <span>범위 일괄 교정</span>
+                        <span>범위 교정</span>
                     </button>
                     <button id="stsm-delete-record-range" class="menu_button interactable" type="button" title="범위 삭제" aria-label="범위 삭제">
                         <i class="fa-solid fa-trash" aria-hidden="true"></i>
@@ -793,8 +788,8 @@ function renderTab(name, label, icon, active = false) {
 
 function renderTranslationSettings() {
     return `
-        <section class="stsm-translation-settings">
-            <div class="stsm-translation-settings-title">번역 설정</div>
+        <details class="stsm-translation-settings">
+            <summary class="stsm-translation-settings-title">번역 설정</summary>
             <div class="stsm-translation-settings-body">
                 <div class="stsm-translation-grid">
                     <label class="stsm-field">
@@ -838,6 +833,6 @@ function renderTranslationSettings() {
                     <button id="stsm-delete-all-translations" class="menu_button interactable" type="button">일괄 번역 삭제</button>
                 </div>
             </div>
-        </section>
+        </details>
     `;
 }

@@ -171,6 +171,14 @@ try {
             const popupTemplate = load('ui/popup-template.js', ['buildPopup', 'renderRecordSearchControls'], scope);
             window.mountThemePreview = () => {
                 const root = popupTemplate.buildPopup();
+                root.querySelector('#stsm-extension-enabled').checked = true;
+                root.querySelector('#stsm-status-total').textContent = '128';
+                root.querySelector('#stsm-status-summarized').textContent = '96';
+                root.querySelector('#stsm-status-last-id').textContent = '#95';
+                root.querySelector('#stsm-summary-coverage').max = 128;
+                root.querySelector('#stsm-summary-coverage').value = 96;
+                root.querySelector('#stsm-range-start').value = '96';
+                root.querySelector('#stsm-range-end').value = '127';
                 const { renderSummaryRecord } = load('records/records-view.js', ['renderSummaryRecord'], {
                     ...scope, renderRecordMemoryUpdateBadge: () => '', renderRecordTagSummary: () => '',
                 });
@@ -299,6 +307,7 @@ try {
         assert.deepEqual(await themeColors(), lightColors);
         await hostTheme.evaluate(el => el.remove());
         assert.equal(await main.locator('.stsm-tabs').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+        assert.equal(await main.locator('.stsm-summary-workspace').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
         assert.equal(await main.locator('.stsm-summary-config-body').isVisible(), false);
         await page.screenshot({ path: fileURLToPath(new URL(`refresh-light-${width}.png`, output)), fullPage: true });
         await main.locator('.stsm-summary-config > summary').click();

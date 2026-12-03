@@ -13,6 +13,9 @@ export function renderSummaryStatus(root) {
     root.querySelector('#stsm-status-total').textContent = messages.length.toLocaleString();
     root.querySelector('#stsm-status-summarized').textContent = summarizedCount.toLocaleString();
     root.querySelector('#stsm-status-last-id').textContent = lastSummaryId === null ? '-' : `#${lastSummaryId}`;
+    const coverage = root.querySelector('#stsm-summary-coverage');
+    coverage.max = messages.length || 1;
+    coverage.value = summarizedCount;
 }
 
 function countCoveredMessages(messages, ranges) {
