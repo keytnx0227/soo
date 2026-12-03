@@ -32,7 +32,11 @@ try {
         const page = await browser.newPage({ viewport: { width, height: 850 } });
         const errors = [];
         page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
-        await page.setContent('<html lang="ko"><body><main id="test-root"></main></body></html>');
+        await page.route('http://stsm.test/', route => route.fulfill({
+            contentType: 'text/html',
+            body: '<html lang="ko"><body><main id="test-root"></main></body></html>',
+        }));
+        await page.goto('http://stsm.test/');
         await page.addStyleTag({ content: `
             * { box-sizing: border-box; } body { margin: 0; padding: 12px; font: 14px Arial, sans-serif; color: #333; background: #f6f6f7; }
             :root { --SmartThemeBodyColor:#333; --SmartThemeBorderColor:#d4d4d8; --SmartThemeQuoteColor:#bf4670; }
@@ -40,7 +44,7 @@ try {
             .menu_button { border:1px solid #ccc; border-radius:4px; background:white; padding:5px; color:inherit; cursor:pointer; }
             .menu_button:where([data-atlas-add]) { width: 30px; }
             .stsm-atlas-review-history-delete { width: 30px; }
-            .test-popup { width: min(100%, 780px); margin: 0 auto; padding: 10px; background: #fafafa; border: 1px solid #ccc; }
+            .test-popup { position: static; max-width: none; width: min(100%, 780px); margin: 0 auto; padding: 10px; background: #fafafa; border: 1px solid #ccc; }
             button { font:inherit; } textarea { resize:vertical; } [hidden] { display:none; }
         ` });
         await page.addStyleTag({ content: css });
@@ -68,13 +72,14 @@ try {
                 show() {
                     this.parent = document.querySelector('.test-popup:last-child');
                     if (this.parent) this.parent.hidden = true;
-                    const host = document.createElement('section');
-                    host.className = 'test-popup';
+                    const host = document.createElement('dialog');
+                    host.open = true;
+                    host.className = 'popup test-popup';
                     host.append(this.form);
                     const submit = document.createElement('button');
-                    submit.className = 'test-submit'; submit.textContent = this.options.okButton;
+                    submit.className = 'test-submit popup-button popup-button-ok'; submit.textContent = this.options.okButton;
                     const cancel = document.createElement('button');
-                    cancel.className = 'test-cancel'; cancel.textContent = '취소';
+                    cancel.className = 'test-cancel popup-button popup-button-cancel'; cancel.textContent = this.options.cancelButton || '취소';
                     host.append(submit, cancel); document.querySelector('#test-root').append(host);
                     return new Promise(resolve => {
                         const close = async result => {
@@ -164,6 +169,23 @@ try {
             const manual = load('records/manual-record-view.js', ['openManualRecordEditor', 'bindManualRecordView'], scope);
             window.openManual = () => { void manual.openManualRecordEditor(); };
             const popupTemplate = load('ui/popup-template.js', ['buildPopup', 'renderRecordSearchControls'], scope);
+            window.mountThemePreview = () => {
+                const root = popupTemplate.buildPopup();
+                const { renderSummaryRecord } = load('records/records-view.js', ['renderSummaryRecord'], {
+                    ...scope, renderRecordMemoryUpdateBadge: () => '', renderRecordTagSummary: () => '',
+                });
+                root.querySelector('#stsm-record-list').innerHTML = renderSummaryRecord({
+                    id: 'preview', type: 'summary', startId: 64, endId: 79, userEditedAt: '2026-12-04',
+                    content: '두 사람은 해가 진 뒤 온실에서 다시 만났다.\n연락이 끊겼던 이유를 나누고, 다음 날 항구로 함께 가기로 했다.\n\n주요 대사\n“이번에는 먼저 알려줄게.”',
+                }, null, true);
+                root.querySelector('.stsm-tabs').addEventListener('click', event => {
+                    const tab = event.target.closest('[data-tab]');
+                    if (!tab) return;
+                    for (const button of root.querySelectorAll('[data-tab]')) button.setAttribute('aria-selected', String(button === tab));
+                    for (const panel of root.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== tab.getAttribute('aria-controls');
+                });
+                void new Popup(root, 0, '', { okButton: '닫기' }).show();
+            };
             const filters = load('records/records-view.js', ['bindRecordSearch', 'getRecordSearchState', 'setRecordSearchState', 'filterRecords'], scope);
             window.openEditFilterTest = () => {
                 const root = document.querySelector('#test-root');
@@ -263,9 +285,47 @@ try {
                         id: `recent-${index}`, recordId: `test-record-${index}`, startId: index * 10, endId: index * 10 + 9 });
                 }
             };
-            window.openManual();
             load('ui/section-tooltip.js', ['bindSectionTooltips']).bindSectionTooltips();
         }, { sources });
+        await page.evaluate(() => window.mountThemePreview());
+        const main = page.locator('#stsm-root');
+        const themeColors = () => main.evaluate(element => {
+            const styles = getComputedStyle(element);
+            return [styles.color, styles.backgroundColor, getComputedStyle(element.closest('dialog')).backgroundColor];
+        });
+        const lightColors = await themeColors();
+        assert.equal(lightColors[1], lightColors[2]);
+        const hostTheme = await page.addStyleTag({ content: ':root { --SmartThemeBodyColor: magenta; --SmartThemeQuoteColor: yellow; --SmartThemeBlurTintColor: red; }' });
+        assert.deepEqual(await themeColors(), lightColors);
+        await hostTheme.evaluate(el => el.remove());
+        assert.equal(await main.locator('.stsm-tabs').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+        assert.equal(await main.locator('.stsm-summary-config-body').isVisible(), false);
+        await page.screenshot({ path: fileURLToPath(new URL(`refresh-light-${width}.png`, output)), fullPage: true });
+        await main.locator('.stsm-summary-config > summary').click();
+        assert.equal(await main.locator('.stsm-summary-config-body').isVisible(), true);
+        await main.getByRole('tab', { name: '기록', exact: true }).click();
+        const card = main.locator('.stsm-record');
+        assert.equal(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+        await page.screenshot({ path: fileURLToPath(new URL(`refresh-records-${width}.png`, output)), fullPage: true });
+        await main.getByRole('tab', { name: '요약 설정' }).click();
+        const palettes = new Set([lightColors[1]]);
+        for (const theme of ['sage', 'rose', 'blue', 'dark', 'iris']) {
+            await main.getByLabel('화면 테마').selectOption(theme);
+            const colors = await themeColors();
+            assert.equal(colors[1], colors[2]);
+            palettes.add(colors[1]);
+            if (theme === 'iris') {
+                await page.screenshot({ path: fileURLToPath(new URL(`refresh-iris-${width}.png`, output)), fullPage: true });
+            }
+        }
+        assert.equal(palettes.size, 6);
+        await page.locator('.test-popup:not([hidden]) .test-cancel').click();
+        await page.evaluate(() => window.mountThemePreview());
+        assert.equal(await main.getByLabel('화면 테마').inputValue(), 'iris');
+        await main.getByRole('tab', { name: '요약 설정' }).click();
+        await main.getByLabel('화면 테마').selectOption('light');
+        await page.locator('.test-popup:not([hidden]) .test-cancel').click();
+        await page.evaluate(() => window.openManual());
         await page.locator('[data-manual-author]').click();
         await page.locator('[data-author-input]').fill('이 수동 요약을 어떻게 정리할까?');
         assert.equal(await page.evaluate(() => window.authorCalls || 0), 0, 'typing does not trigger requests');

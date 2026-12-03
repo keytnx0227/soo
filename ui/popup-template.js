@@ -1,19 +1,15 @@
 import { SUMMARY_SECTION_DESCRIPTIONS } from '../summary/summary-format.js';
 
+const THEME_STORAGE_KEY = 'stsm.visual-theme';
+
 export function buildPopup() {
     const root = document.createElement('div');
     root.id = 'stsm-root';
     root.dataset.activeTab = 'summary';
     root.innerHTML = `
-        <div class="stsm-tabs" role="tablist">
-            ${renderTab('summary', '요약', true)}
-            ${renderTab('records', '기록')}
-            ${renderTab('memory', '도감')}
-            ${renderTab('connection', '연결 설정')}
-            ${renderTab('settings', '요약 설정')}
-        </div>
-
-        <div class="stsm-extension-status" role="status" aria-live="polite">
+        <header class="stsm-app-header">
+            <h2 class="stsm-app-title">Chat Summarizer</h2>
+            <div class="stsm-extension-status" role="status" aria-live="polite">
             <span class="stsm-extension-status-face" aria-hidden="true">◕‿◕</span>
             <div class="stsm-extension-status-copy">
                 <strong class="stsm-extension-status-enabled">켜짐</strong>
@@ -38,6 +34,15 @@ export function buildPopup() {
                     <span></span>
                 </label>
             </div>
+            </div>
+        </header>
+
+        <div class="stsm-tabs" role="tablist" aria-label="Chat Summarizer">
+            ${renderTab('summary', '요약', 'fa-align-left', true)}
+            ${renderTab('records', '기록', 'fa-layer-group')}
+            ${renderTab('memory', '도감', 'fa-book-open')}
+            ${renderTab('connection', '연결 설정', 'fa-plug')}
+            ${renderTab('settings', '요약 설정', 'fa-sliders')}
         </div>
 
         <section id="stsm-panel-summary" class="stsm-panel" role="tabpanel">
@@ -51,11 +56,11 @@ export function buildPopup() {
                 </div>
                 <div class="stsm-summary-status-metrics">
                     <div class="stsm-summary-status-item">
-                        <span>전체 메시지 개수</span>
+                        <span>전체 메시지</span>
                         <strong id="stsm-status-total">0</strong>
                     </div>
                     <div class="stsm-summary-status-item">
-                        <span>요약된 메시지 수</span>
+                        <span>요약된 메시지</span>
                         <strong id="stsm-status-summarized">0</strong>
                     </div>
                     <div class="stsm-summary-status-item">
@@ -96,8 +101,9 @@ export function buildPopup() {
                 <label title="최근 요약 5개는 체크 여부와 관계없이 채팅별로 자동 보관됩니다. 체크하면 생성 후 대화창을 바로 엽니다. 상담 내역은 나중에 이어가기로 별도 저장해주세요."><input id="stsm-generation-chat" type="checkbox" /> 생성 후 바로 대화 열기</label>
                 <button id="stsm-generation-resume" class="menu_button" type="button" title="자동 보관된 최근 5개 요약과 직접 저장한 대화"><i class="fa-solid fa-comments" aria-hidden="true"></i> 이어가기</button>
             </div>
-            <div class="stsm-settings-section">
-                <div class="stsm-section-title">요약 사용 설정</div>
+            <details class="stsm-summary-config">
+                <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> 요약 사용 설정</summary>
+                <div class="stsm-summary-config-body">
                 <div class="stsm-injection-grid">
                     <div class="stsm-injection-mode-group">
                         <label class="stsm-field"><span>사용 방법</span><select id="stsm-injection-mode" class="text_pole"><option value="macro">매크로로만 사용</option><option value="depth">채팅 깊이에 주입</option><option value="prompt">프롬프트 영역에 주입</option></select></label>
@@ -212,7 +218,8 @@ export function buildPopup() {
                         <div class="stsm-long-term-result stsm-long-term-last-result" aria-live="polite"></div>
                     </div>
                 </div>
-            </div>
+                </div>
+            </details>
         </section>
 
         <section id="stsm-panel-records" class="stsm-panel" role="tabpanel" hidden>
@@ -369,6 +376,21 @@ export function buildPopup() {
         </section>
 
         <section id="stsm-panel-settings" class="stsm-panel stsm-settings-panel" role="tabpanel" hidden>
+            <label class="stsm-appearance">
+                <span><i class="fa-solid fa-palette" aria-hidden="true"></i> 화면 테마</span>
+                <select class="text_pole" data-stsm-theme>
+                    <optgroup label="라이트">
+                        <option value="light">라이트 기본</option>
+                        <option value="sage">세이지</option>
+                        <option value="rose">로즈</option>
+                        <option value="blue">블루</option>
+                    </optgroup>
+                    <optgroup label="다크">
+                        <option value="dark">다크 기본</option>
+                        <option value="iris">아이리스</option>
+                    </optgroup>
+                </select>
+            </label>
             <div class="stsm-settings-top-groups">
                 <details class="stsm-settings-group" open>
                     <summary>기본 요약 설정</summary>
@@ -637,6 +659,18 @@ export function buildPopup() {
             </div>
         </section>
     `;
+    const theme = root.querySelector('[data-stsm-theme]');
+    const applyTheme = () => { document.documentElement.dataset.stsmTheme = theme.value || 'light'; };
+    try {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        if ([...theme.options].some(option => option.value === saved)) theme.value = saved;
+    } catch { /* The current window can still change themes when storage is unavailable. */ }
+    applyTheme();
+    theme.addEventListener('change', () => {
+        applyTheme();
+        try { localStorage.setItem(THEME_STORAGE_KEY, theme.value); }
+        catch { /* The selection still applies to the open popup. */ }
+    });
     return root;
 }
 
@@ -744,7 +778,7 @@ function renderAtlasHeadingActions(category, countId, initialCount, label) {
     `;
 }
 
-function renderTab(name, label, active = false) {
+function renderTab(name, label, icon, active = false) {
     return `
         <button
             class="stsm-tab${active ? ' stsm-tab-active' : ''}"
@@ -753,7 +787,7 @@ function renderTab(name, label, active = false) {
             data-tab="${name}"
             aria-controls="stsm-panel-${name}"
             aria-selected="${String(active)}"
-        >${label}</button>
+        ><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${label}</span></button>
     `;
 }
 
