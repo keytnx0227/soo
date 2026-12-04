@@ -5358,7 +5358,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 .stsm-app-header .stsm-extension-status {
     min-width: 0;
     max-width: 100%;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 28px max-content auto;
     padding: 2px 0;
     gap: 7px;
     border: 0;
@@ -5366,7 +5366,12 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     font-size: 12px;
 }
 .stsm-app-header .stsm-extension-status-face {
-    display: none;
+    min-width: 0;
+    color: var(--stsm-muted);
+    font-size: 12px;
+}
+.stsm-app-header .stsm-extension-status-working .stsm-extension-status-face {
+    color: var(--stsm-accent);
 }
 .stsm-extension-status-operation { color: var(--stsm-muted); opacity: 1; }
 .stsm-app-header #stsm-error-toggle { width: 28px; min-width: 28px; min-height: 26px; margin: 0; }
@@ -6213,12 +6218,17 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     .popup.stsm-dialog-shell:not(:has(#stsm-root)) :is(.popup-content, .popup-controls) { padding-inline: 13px; }
     .stsm-app-title { font-size: 15px; }
     .stsm-app-header { gap: 6px 8px; }
+    .stsm-app-header .stsm-extension-status,
+    .stsm-app-header .stsm-extension-status-actions { gap: 4px; }
     .stsm-app-header .stsm-extension-status-operation { max-width: 72px; }
     .stsm-app-header .stsm-extension-status-operation { display: none; }
     .stsm-app-header .stsm-extension-status-working .stsm-extension-status-operation { display: block; }
     #stsm-root .stsm-panel { padding: 18px 0 12px; }
     .stsm-summary-status-item dt { font-size: 11px; }
     .stsm-summary-status-item dd { font-size: 22px; line-height: 1.15; }
+}
+@media (max-width: 350px) {
+    .stsm-app-title { gap: 6px; font-size: 14px; }
 }
 
 /* Controls, focus, and scrolling share the same surface language. */

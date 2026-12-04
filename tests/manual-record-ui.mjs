@@ -338,8 +338,8 @@ try {
                 const popup = new Popup(root, 0, '', { okButton: '닫기' });
                 const { bindSectionNavigation } = load('ui/section-navigation.js', ['bindSectionNavigation']);
                 const { renderExtensionStatus } = load('ui/extension-status-view.js', ['renderExtensionStatus']);
-                window.setPreviewStatus = label => renderExtensionStatus(root, {
-                    enabled: true,
+                window.setPreviewStatus = (label, enabled = true) => renderExtensionStatus(root, {
+                    enabled,
                     operation: label ? { type: 'summarizing', label } : null,
                 });
                 const messages = load('records/chat-message-view.js', ['collectChatRangeMessages', 'renderChatMessage'], {
@@ -487,10 +487,16 @@ try {
         await summaryConfig.locator('summary').click();
         assert.equal(await summaryConfigBody.isVisible(), false, 'summary use settings can still be collapsed');
         const longStatus = '#129 ~ #187 요약 생성 중 · 자동 번역 3개 대기 중 · 이전 청크 저장 완료';
+        const face = main.locator('.stsm-extension-status-face');
+        assert.equal(await face.isVisible(), true);
+        assert.equal(await face.innerText(), '◕‿◕');
         await page.evaluate(label => window.setPreviewStatus(label), longStatus);
+        assert.equal(await face.innerText(), '•̀ᴗ•́');
         const operation = main.locator('.stsm-extension-status-operation');
         assert.equal(await operation.innerText(), longStatus);
         assert.equal(await operation.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), true);
+        await page.evaluate(() => window.setPreviewStatus('', false));
+        assert.equal(await face.innerText(), '－_－');
         await page.evaluate(() => window.setPreviewStatus(''));
         const contents = page.locator('.stsm-section-navigation');
         await contents.locator('summary').click();
@@ -761,10 +767,27 @@ try {
                         && style.backgroundColor === 'rgb(252, 249, 236)' && style.borderTopColor !== 'rgba(0, 0, 0, 0)';
                 }), true);
                 await checkCompactActions(afterLast, { max: 28 });
+                const checkHeaderFace = async () => {
+                    assert.equal(await hostPage.locator('.stsm-extension-status-face').isVisible(), true);
+                    assert.equal(await hostPage.locator('.stsm-app-header').evaluate(el => {
+                        const title = el.querySelector('h2');
+                        const name = document.createRange();
+                        name.selectNode(title.lastChild);
+                        const face = el.querySelector('.stsm-extension-status-face');
+                        const state = el.querySelector('.stsm-extension-status-copy');
+                        const actions = el.querySelector('.stsm-extension-status-actions');
+                        return name.getClientRects().length === 1
+                            && name.getBoundingClientRect().right < face.getBoundingClientRect().left
+                            && face.getBoundingClientRect().right < state.getBoundingClientRect().left
+                            && state.getBoundingClientRect().right < actions.getBoundingClientRect().left;
+                    }), true, 'the title, face, status and controls fit without overlap');
+                };
+                await checkHeaderFace();
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-host-theme-${width}.png`, output)), animations: 'disabled' });
                 if (width === 360) {
                     const originalViewport = hostPage.viewportSize();
                     await hostPage.setViewportSize({ width: 320, height: originalViewport.height });
+                    await checkHeaderFace();
                     assert.deepEqual(await checkMetricDividers(), metricDividers);
                     await checkCompactActions(hostPage.locator('.stsm-range-column .menu_button'), { max: 28, sameRow: true });
                     await hostPage.setViewportSize(originalViewport);
