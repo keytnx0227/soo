@@ -8,12 +8,11 @@ export function buildPopup() {
     root.dataset.activeTab = 'summary';
     root.innerHTML = `
         <header class="stsm-app-header">
-            <h2 class="stsm-app-title"><i class="stsm-app-mark" aria-hidden="true"></i>Chat Summarizer</h2>
+            <h2 class="stsm-app-title"><i class="stsm-app-mark fa-solid fa-feather-pointed" aria-hidden="true"></i>Chat Summarizer</h2>
             <div class="stsm-extension-status" role="status" aria-live="polite">
             <span class="stsm-extension-status-face" aria-hidden="true">◕‿◕</span>
             <div class="stsm-extension-status-copy">
                 <strong class="stsm-extension-status-enabled">켜짐</strong>
-                <span class="stsm-extension-status-operation">작업 없음</span>
             </div>
             <div class="stsm-extension-status-actions">
                 <div class="stsm-error-popover-wrap">
@@ -36,6 +35,7 @@ export function buildPopup() {
             </div>
             </div>
         </header>
+        <p class="stsm-extension-status-operation" role="status" aria-live="polite" hidden></p>
 
         <div class="stsm-tabs" role="tablist" aria-label="Chat Summarizer">
             ${renderTab('summary', '요약', 'fa-align-left', true)}
@@ -257,7 +257,7 @@ export function buildPopup() {
                 </div>
             </div>
             <div id="stsm-summary-context-token-usage" class="stsm-summary-context-token-usage"></div>
-            <div class="stsm-record-memory-browser">
+            <div class="stsm-record-memory-browser" data-navigation-label="기억 목록">
                 <div class="stsm-record-memory-tabs" role="tablist" aria-label="기억 종류">
                     <button class="stsm-record-memory-tab stsm-record-memory-tab-active menu_button interactable" type="button" data-memory-view="active" role="tab" aria-selected="true">상시기억</button>
                     <button class="stsm-record-memory-tab menu_button interactable" type="button" data-memory-view="long-term" role="tab" aria-selected="false">장기기억</button>

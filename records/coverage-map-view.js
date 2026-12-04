@@ -127,7 +127,7 @@ function selectSegment(root, segment, chat, applyRange) {
             <span>${messages.length.toLocaleString()}개 메시지</span>
         </div>
         ${segment.summarized ? '' : `
-            <button class="stsm-coverage-apply-range menu_button interactable" type="button">
+            <button class="stsm-coverage-apply-range" type="button">
                 <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i>
                 <span>요약 범위로 지정</span>
             </button>

@@ -79,7 +79,8 @@ export function renderExtensionStatus(root, state = getExtensionState()) {
 
     face.textContent = !state.enabled ? '－_－' : isWorking ? '•̀ᴗ•́' : '◕‿◕';
     enabled.textContent = state.enabled ? '켜짐' : '꺼짐';
-    operation.textContent = `· ${state.operation?.label || '작업 없음'}`;
+    operation.textContent = state.operation?.label || '';
+    operation.hidden = !operation.textContent;
     toggle.checked = state.enabled;
     toggle.disabled = isWorking;
     const cancelSummary = root.querySelector('#stsm-cancel-summary');

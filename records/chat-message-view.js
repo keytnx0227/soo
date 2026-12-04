@@ -23,7 +23,7 @@ export function renderChatMessage({ messageId, message }) {
         <article class="stsm-chat-message stsm-chat-message-${role.toLowerCase()}">
             <header>
                 <strong>#${messageId}</strong>
-                <span>${escapeHtml(name)}</span>
+                ${name === role ? '' : `<span>${escapeHtml(name)}</span>`}
                 <span>${role}</span>
                 ${isSystem ? '<span>System 메시지</span>' : ''}
                 ${isAutoHidden ? '<span>요약 확장 자동 숨김</span>' : ''}

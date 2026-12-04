@@ -13,6 +13,7 @@ import { bindRegenerationPending } from './ui/regeneration-pending-view.js';
 import { getPendingRegenerations, queueRegeneration } from './records/regeneration-review.js';
 import { bindDataTransfer } from './ui/data-transfer-view.js';
 import { buildPopup } from './ui/popup-template.js';
+import { bindSectionNavigation } from './ui/section-navigation.js';
 import { bindSectionTooltips } from './ui/section-tooltip.js';
 import { bindPeopleMemoryView, renderPeopleMemory } from './memory/people-memory-view.js';
 import { bindItemMemoryView, renderItemMemory } from './memory/item-memory-view.js';
@@ -173,6 +174,7 @@ async function openSummarizerPopup() {
         wide: true,
         okButton: '닫기',
     });
+    bindSectionNavigation(root, popup.buttonControls);
 
     try {
         await popup.show();
@@ -927,6 +929,7 @@ function setActiveTab(root, tabName) {
     root.querySelectorAll('.stsm-panel').forEach(panel => {
         panel.hidden = panel.id !== `stsm-panel-${tabName}`;
     });
+    root.dispatchEvent(new Event('stsm:tab-changed'));
     if (tabName === 'settings') root.dispatchEvent(new CustomEvent('stsm:settings-tab-opened'));
 }
 

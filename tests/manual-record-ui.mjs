@@ -23,6 +23,8 @@ for (const name of [
     'memory/atlas-layer-order.js', 'memory/atlas-anchor-transaction.js', 'memory/atlas-metadata.js',
     'memory/atlas-review-service.js', 'memory/atlas-review-view.js', 'memory/atlas-review-draft-editor.js',
     'memory/atlas-fullscreen-view.js', 'translation/atlas-translation-service.js', 'ui/token-usage-view.js',
+    'ui/section-navigation.js', 'ui/extension-status-view.js', 'records/coverage-map-view.js', 'records/chat-message-view.js',
+    'summary/compression-template-view.js',
 ]) sources[name] = await readFile(new URL(name, root), 'utf8');
 const css = await readFile(new URL('style.css', root), 'utf8');
 const output = new URL('personal-notes/manual-record-ui/', root);
@@ -193,6 +195,12 @@ try {
                 root.querySelector('#stsm-summary-coverage').value = 96;
                 root.querySelector('#stsm-range-start').value = '96';
                 root.querySelector('#stsm-range-end').value = '127';
+                load('summary/compression-template-view.js', ['renderCompressionTemplateSettings'], {
+                    ...scope,
+                    getCompressionContentTemplate: () => '## {{sumiCompressionTitle}}',
+                    getCompressionContentTemplatePreset: () => 'default',
+                    COMPRESSION_CONTENT_TEMPLATE_PRESETS: { default: { label: '기본 형식' }, concise: { label: '간결한 형식' } },
+                }).renderCompressionTemplateSettings(root);
                 const { renderSummaryRecord } = load('records/records-view.js', ['renderSummaryRecord'], {
                     ...scope, renderRecordMemoryUpdateBadge: () => '', renderRecordTagSummary: () => '',
                 });
@@ -203,10 +211,36 @@ try {
                 root.querySelector('.stsm-tabs').addEventListener('click', event => {
                     const tab = event.target.closest('[data-tab]');
                     if (!tab) return;
+                    root.dataset.activeTab = tab.dataset.tab;
                     for (const button of root.querySelectorAll('[data-tab]')) button.setAttribute('aria-selected', String(button === tab));
                     for (const panel of root.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== tab.getAttribute('aria-controls');
+                    root.dispatchEvent(new Event('stsm:tab-changed'));
                 });
-                void new Popup(root, 0, '', { okButton: '닫기' }).show();
+                const popup = new Popup(root, 0, '', { okButton: '닫기' });
+                const { bindSectionNavigation } = load('ui/section-navigation.js', ['bindSectionNavigation']);
+                const { renderExtensionStatus } = load('ui/extension-status-view.js', ['renderExtensionStatus']);
+                window.setPreviewStatus = label => renderExtensionStatus(root, {
+                    enabled: true,
+                    operation: label ? { type: 'summarizing', label } : null,
+                });
+                const messages = load('records/chat-message-view.js', ['collectChatRangeMessages', 'renderChatMessage'], {
+                    ...scope, isMessageAutoHiddenBySummarizer: () => false,
+                });
+                const coverageContext = { chat: Array.from({ length: 37 }, (_, index) => index % 2 ? {
+                    name: '정원지기', mes: '오늘은 온실 문을 반쯤 열어 두었다. 유리 위에 맺힌 물방울이 빛났다.',
+                } : {
+                    is_user: true, name: '나', mes: '그러면 내일 아침에 이곳에서 만나자.',
+                }) };
+                const { bindCoverageMap } = load('records/coverage-map-view.js', ['bindCoverageMap'], {
+                    ...scope, ...messages, getSummaryRecordIndex: () => [records[0]],
+                    SillyTavern: { getContext: () => coverageContext },
+                    Popup: class extends Popup {
+                        completeAffirmative() { this.form.closest('dialog').querySelector('.test-submit').click(); }
+                    },
+                });
+                bindCoverageMap(root);
+                void popup.show();
+                bindSectionNavigation(root, root.closest('dialog').querySelector('.popup-controls'));
             };
             const filters = load('records/records-view.js', ['bindRecordSearch', 'getRecordSearchState', 'setRecordSearchState', 'filterRecords'], scope);
             window.openEditFilterTest = () => {
@@ -311,6 +345,28 @@ try {
         }, { sources });
         await page.evaluate(() => window.mountThemePreview());
         const main = page.locator('#stsm-root');
+        const longStatus = '#129 ~ #187 요약 생성 중 · 자동 번역 3개 대기 중 · 이전 청크 저장 완료';
+        await page.evaluate(label => window.setPreviewStatus(label), longStatus);
+        const operation = main.locator('.stsm-extension-status-operation');
+        assert.equal(await operation.innerText(), longStatus);
+        assert.equal(await operation.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), true);
+        await page.evaluate(() => window.setPreviewStatus(''));
+        const contents = page.locator('.stsm-section-navigation');
+        await contents.locator('summary').click();
+        await page.screenshot({ path: fileURLToPath(new URL(`contents-polish-${width}.png`, output)), fullPage: true });
+        await contents.getByRole('button', { name: '장기기억 불러오기' }).click();
+        assert.equal(await main.locator('.stsm-summary-config').evaluate(el => el.open), true);
+        await main.locator('.stsm-summary-config > summary').click();
+        await main.getByRole('button', { name: '현황 보기' }).click();
+        const coverage = page.locator('.stsm-coverage-popup');
+        await coverage.locator('.stsm-coverage-list-item.stsm-coverage-unsummarized').first().click();
+        assert.equal(await coverage.locator('.stsm-coverage-map-segment.stsm-coverage-unsummarized[aria-pressed="true"]').count(), 1);
+        assert.equal(await coverage.locator('.stsm-coverage-detail-messages').evaluate(el => el.scrollHeight > el.clientHeight), true);
+        await page.screenshot({ path: fileURLToPath(new URL(`coverage-polish-${width}.png`, output)), fullPage: true });
+        await coverage.getByRole('button', { name: '요약 범위로 지정' }).click();
+        assert.equal(await main.locator('#stsm-range-start').inputValue(), '20');
+        await main.locator('#stsm-range-start').fill('96');
+        await main.locator('#stsm-range-end').fill('127');
         const themeColors = () => main.evaluate(element => {
             const styles = getComputedStyle(element);
             const action = getComputedStyle(element.querySelector('#stsm-summarize'));
@@ -405,10 +461,17 @@ try {
         await main.locator('.stsm-summary-config > summary').click();
         assert.equal(await main.locator('.stsm-summary-config-body').isVisible(), true);
         await main.getByRole('tab', { name: '기록', exact: true }).click();
+        await contents.locator('summary').click();
+        await contents.getByRole('button', { name: '번역 설정' }).click();
+        assert.equal(await main.locator('.stsm-translation-settings').evaluate(el => el.open), true);
+        await main.locator('.stsm-translation-settings > summary').click();
         const card = main.locator('.stsm-record');
         assert.equal(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
         await page.screenshot({ path: fileURLToPath(new URL(`refresh-records-${width}.png`, output)), fullPage: true });
         await main.getByRole('tab', { name: '요약 설정' }).click();
+        await contents.locator('summary').click();
+        await contents.getByRole('button', { name: '압축 요약 레코드 내용 형식', exact: true }).click();
+        await page.screenshot({ path: fileURLToPath(new URL(`template-polish-${width}.png`, output)), fullPage: true });
         const palettes = new Set([lightColors[3]]);
         for (const theme of ['sage', 'rose', 'blue', 'dark', 'iris']) {
             await main.getByLabel('화면 테마').selectOption(theme);
