@@ -5720,6 +5720,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 }
 #stsm-root .stsm-summary-status-metrics {
     --stsm-metric-gap: 24px;
+    --stsm-metric-padding-block: 4px;
     margin: 0;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     column-gap: var(--stsm-metric-gap);
@@ -5730,17 +5731,15 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     align-items: center;
     text-align: center;
     gap: 5px;
-    padding: 4px 0;
+    padding: var(--stsm-metric-padding-block) 0;
     border: 0;
 }
 #stsm-root .stsm-summary-status-item + .stsm-summary-status-item::before {
     content: "";
     position: absolute;
-    inset-block: 0;
+    inset-block: var(--stsm-metric-padding-block);
     inset-inline-start: calc(var(--stsm-metric-gap) / -2);
-    margin-block: auto;
     width: 1px;
-    height: 24px;
     background: color-mix(in srgb, var(--stsm-bg) 75%, var(--stsm-text));
 }
 .stsm-summary-status-item dt { color: var(--stsm-coverage-muted); font-size: 12px; word-break: keep-all; }

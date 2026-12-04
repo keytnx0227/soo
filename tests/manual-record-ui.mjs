@@ -690,15 +690,21 @@ try {
                         const label = el.querySelector('dt').getBoundingClientRect();
                         const number = el.querySelector('dd').getBoundingClientRect();
                         let midpoint = true;
+                        let fullHeight = true;
                         if (index > 0) {
                             const previous = items[index - 1].querySelector('dd').getBoundingClientRect();
                             const center = rect => rect.left + rect.width / 2;
                             const lineCenter = box.left + parseFloat(line.insetInlineStart) + parseFloat(line.width) / 2;
                             midpoint = Math.abs(lineCenter - (center(previous) + center(number)) / 2) < 1;
+                            const top = box.top + parseFloat(line.insetBlockStart);
+                            const bottom = top + parseFloat(line.height);
+                            const previousLabel = items[index - 1].querySelector('dt').getBoundingClientRect();
+                            fullHeight = top <= Math.min(label.top, previousLabel.top) + 1
+                                && bottom >= Math.max(number.bottom, previous.bottom) - 1;
                         }
-                        return [line.content, line.height, el.scrollWidth <= el.clientWidth + 1, label.bottom < number.top, midpoint];
+                        return [line.content, fullHeight, el.scrollWidth <= el.clientWidth + 1, label.bottom < number.top, midpoint];
                     }));
-                const metricDividers = [['none', 'auto', true, true, true], ['""', '24px', true, true, true], ['""', '24px', true, true, true]];
+                const metricDividers = [['none', true, true, true, true], ['""', true, true, true, true], ['""', true, true, true, true]];
                 assert.deepEqual(await checkMetricDividers(), metricDividers);
                 assert.equal(await hostPage.locator('.stsm-summary-workspace').evaluate(el => {
                     const status = el.querySelector('.stsm-summary-status');
