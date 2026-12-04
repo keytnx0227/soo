@@ -5575,9 +5575,8 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 }
 .stsm-summary-workspace {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(175px, 30%);
-    align-items: start;
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 17px;
 }
 .stsm-summary-workspace .stsm-summary-toolbar { padding: 2px 0 0; }
 .stsm-summary-workspace .stsm-summary-input-row { display: block; }
@@ -5714,14 +5713,14 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     font-weight: 550;
     cursor: pointer;
 }
-#stsm-root .stsm-summary-status-metrics { margin: 0; grid-template-columns: 1fr; }
+#stsm-root .stsm-summary-status-metrics { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #stsm-root .stsm-summary-status-item {
-    flex-direction: row;
-    justify-content: space-between;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    text-align: start;
     gap: 5px;
-    padding: 6px 0;
+    padding: 4px 0;
     border: 0;
-    border-bottom: 1px solid var(--stsm-coverage-line);
 }
 .stsm-summary-status-item dt { color: var(--stsm-coverage-muted); font-size: 12px; word-break: keep-all; }
 .stsm-summary-status-item dd {
@@ -6041,16 +6040,6 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     .stsm-app-header .stsm-extension-status-operation { display: none; }
     .stsm-app-header .stsm-extension-status-working .stsm-extension-status-operation { display: block; }
     #stsm-root .stsm-panel { padding: 18px 0 12px; }
-    .stsm-summary-workspace { grid-template-columns: minmax(0, 1fr); gap: 17px; }
-    #stsm-root .stsm-summary-status { padding: 13px 14px; }
-    #stsm-root .stsm-summary-status-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    #stsm-root .stsm-summary-status-item {
-        flex-direction: column-reverse;
-        align-items: flex-start;
-        text-align: start;
-        padding: 4px 0;
-        border: 0;
-    }
     .stsm-summary-status-item dt { font-size: 11px; }
     .stsm-summary-status-item dd { font-size: 22px; line-height: 1.15; }
 }
@@ -6320,7 +6309,8 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     --stsm-action-width: 100%;
     --stsm-action-height: 28px;
     --stsm-action-padding: 3px 6px;
-    --stsm-control-bg: var(--stsm-raised);
+    --stsm-control-bg: light-dark(#fff, var(--stsm-surface));
+    --stsm-control-border: var(--stsm-line);
     --stsm-control-ink: var(--stsm-text);
     display: inline-flex;
     align-items: center;

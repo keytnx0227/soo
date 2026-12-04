@@ -598,11 +598,18 @@ try {
                 await hostPage.evaluate(() => document.activeElement.blur());
                 const afterLast = hostPage.getByRole('button', { name: '최근 요약 다음', exact: true });
                 assert.equal(await hostPage.getByRole('heading', { name: '새 요약', exact: true }).count(), 0);
+                assert.equal(await hostPage.locator('.stsm-summary-workspace').evaluate(el => {
+                    const status = el.querySelector('.stsm-summary-status');
+                    const toolbar = el.querySelector('.stsm-summary-toolbar');
+                    return Boolean(status.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING)
+                        && status.getBoundingClientRect().bottom < toolbar.getBoundingClientRect().top;
+                }), true, 'summary progress precedes the range controls in the layout and DOM');
                 assert.equal(await afterLast.evaluate(el => {
                     const icon = el.querySelector('i');
                     const background = getComputedStyle(el).backgroundColor;
                     return icon.getAttribute('aria-hidden') === 'true' && getComputedStyle(icon, '::before').content !== 'none'
-                        && background !== 'rgba(0, 0, 0, 0)';
+                        && background === 'rgb(255, 255, 255)'
+                        && background !== getComputedStyle(el.previousElementSibling).backgroundColor;
                 }), true);
                 await checkCompactActions(afterLast, { max: 28 });
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-host-theme-${width}.png`, output)), animations: 'disabled' });
@@ -684,6 +691,7 @@ try {
                     for (const tab of document.querySelectorAll('.stsm-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === 'summary'));
                 });
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-dark-${width}.png`, output)), animations: 'disabled' });
+                assert.notEqual(await afterLast.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)');
                 await hostPage.evaluate(() => {
                     delete document.documentElement.dataset.stsmTheme;
                     for (const panel of document.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== 'stsm-panel-records';

@@ -47,6 +47,21 @@ export function buildPopup() {
 
         <section id="stsm-panel-summary" class="stsm-panel" role="tabpanel">
             <div class="stsm-summary-workspace">
+            <section class="stsm-summary-status" aria-label="요약 현황">
+                <div class="stsm-summary-status-title">
+                    <h3>요약 현황</h3>
+                    <button id="stsm-open-coverage-map" class="stsm-inline-action" type="button" title="채팅방 요약 현황 보기">
+                        <span>현황 보기</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <dl class="stsm-summary-status-metrics">
+                    <div class="stsm-summary-status-item"><dt>전체 메시지</dt><dd id="stsm-status-total">0</dd></div>
+                    <div class="stsm-summary-status-item"><dt>요약된 메시지</dt><dd id="stsm-status-summarized">0</dd></div>
+                    <div class="stsm-summary-status-item"><dt>마지막 요약 ID</dt><dd id="stsm-status-last-id">-</dd></div>
+                </dl>
+                <progress id="stsm-summary-coverage" aria-label="요약된 메시지 비율" max="1" value="0"></progress>
+                <button id="stsm-generation-resume" class="stsm-inline-action" type="button" title="자동 보관된 최근 5개 요약과 직접 저장한 대화"><i class="fa-solid fa-comments" aria-hidden="true"></i> 대화 이어가기</button>
+            </section>
             <div class="stsm-summary-toolbar">
                 <div class="stsm-range-field">
                     <div class="stsm-summary-input-row">
@@ -85,21 +100,6 @@ export function buildPopup() {
                     </div>
                 </div>
             </div>
-            <section class="stsm-summary-status" aria-label="요약 현황">
-                <div class="stsm-summary-status-title">
-                    <h3>요약 현황</h3>
-                    <button id="stsm-open-coverage-map" class="stsm-inline-action" type="button" title="채팅방 요약 현황 보기">
-                        <span>현황 보기</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <dl class="stsm-summary-status-metrics">
-                    <div class="stsm-summary-status-item"><dt>전체 메시지</dt><dd id="stsm-status-total">0</dd></div>
-                    <div class="stsm-summary-status-item"><dt>요약된 메시지</dt><dd id="stsm-status-summarized">0</dd></div>
-                    <div class="stsm-summary-status-item"><dt>마지막 요약 ID</dt><dd id="stsm-status-last-id">-</dd></div>
-                </dl>
-                <progress id="stsm-summary-coverage" aria-label="요약된 메시지 비율" max="1" value="0"></progress>
-                <button id="stsm-generation-resume" class="stsm-inline-action" type="button" title="자동 보관된 최근 5개 요약과 직접 저장한 대화"><i class="fa-solid fa-comments" aria-hidden="true"></i> 대화 이어가기</button>
-            </section>
             </div>
             <details class="stsm-summary-config">
                 <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> 요약 사용 설정</summary>
