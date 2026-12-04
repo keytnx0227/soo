@@ -5180,7 +5180,8 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     /* Dialog action rows own their spacing without resizing tabs or record tools. */
     :is(#stsm-root, .stsm-dialog-shell) :where(
         .popup-controls > .popup-button, .stsm-memory-chat .menu_button, .stsm-generation-dialog .menu_button,
-        .stsm-manual-author .menu_button, .stsm-atlas-review-result-actions > .menu_button
+        .stsm-manual-author .menu_button, .stsm-atlas-review-result-actions > .menu_button,
+        #stsm-range-after-last
     ) {
         box-sizing: border-box !important;
         inline-size: var(--stsm-action-width, auto) !important;
@@ -5590,7 +5591,6 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     gap: 24px;
 }
 .stsm-summary-workspace .stsm-summary-toolbar { padding: 2px 0 0; }
-.stsm-workspace-title { margin: 0 0 15px; font-size: 24px; font-weight: 690; line-height: 1.23; }
 .stsm-summary-workspace .stsm-summary-input-row { display: block; }
 .stsm-summary-workspace .stsm-range-column label {
     color: var(--stsm-muted);
@@ -6053,7 +6053,6 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     .stsm-app-header .stsm-extension-status-working .stsm-extension-status-operation { display: block; }
     #stsm-root .stsm-panel { padding: 18px 0 12px; }
     .stsm-summary-workspace { grid-template-columns: minmax(0, 1fr); gap: 17px; }
-    .stsm-workspace-title { font-size: 23px; }
     #stsm-root .stsm-summary-status { padding: 13px 14px; }
     #stsm-root .stsm-summary-status-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     #stsm-root .stsm-summary-status-item {
@@ -6327,6 +6326,25 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 #stsm-root :is(.stsm-range-column, .stsm-records-toolbar-actions) .menu_button:enabled:hover,
 :is(#stsm-root, .stsm-dialog-shell) .stsm-record-actions .menu_button:enabled:hover {
     --stsm-control-bg: var(--stsm-raised);
+}
+#stsm-root #stsm-range-after-last {
+    --stsm-action-width: 100%;
+    --stsm-action-height: 28px;
+    --stsm-action-padding: 3px 6px;
+    --stsm-control-bg: var(--stsm-raised);
+    --stsm-control-ink: var(--stsm-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+#stsm-root #stsm-range-after-last i {
+    color: var(--stsm-accent);
+    font-size: 11px;
+    flex: none;
+}
+#stsm-root #stsm-range-after-last:enabled:hover {
+    --stsm-control-bg: var(--stsm-accent-soft);
 }
 #stsm-root .stsm-tab[aria-selected="true"],
 #stsm-root .stsm-record-memory-tab[aria-selected="true"] {

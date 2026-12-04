@@ -48,7 +48,6 @@ export function buildPopup() {
         <section id="stsm-panel-summary" class="stsm-panel" role="tabpanel">
             <div class="stsm-summary-workspace">
             <div class="stsm-summary-toolbar">
-                <h3 class="stsm-workspace-title">새 요약</h3>
                 <div class="stsm-range-field">
                     <div class="stsm-summary-input-row">
                         <div class="stsm-range-inputs">
@@ -57,7 +56,9 @@ export function buildPopup() {
                                     <label for="stsm-range-start">시작 ID</label>
                                     <input id="stsm-range-start" class="text_pole" type="number" min="0" placeholder="0" aria-label="요약 시작 채팅 ID" />
                                 </div>
-                                <button id="stsm-range-after-last" class="menu_button interactable" type="button">최근 요약 다음</button>
+                                <button id="stsm-range-after-last" class="menu_button interactable" type="button">
+                                    <i class="fa-solid fa-forward-step" aria-hidden="true"></i><span>최근 요약 다음</span>
+                                </button>
                             </div>
                             <span class="stsm-range-separator" aria-hidden="true">–</span>
                             <div class="stsm-range-column">

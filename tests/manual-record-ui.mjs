@@ -533,7 +533,22 @@ try {
                 await hostPage.keyboard.press('Space');
                 assert.equal(await hostPage.locator('#stsm-extension-enabled').isChecked(), true);
                 await hostPage.evaluate(() => document.activeElement.blur());
+                const afterLast = hostPage.getByRole('button', { name: '최근 요약 다음', exact: true });
+                assert.equal(await hostPage.getByRole('heading', { name: '새 요약', exact: true }).count(), 0);
+                assert.equal(await afterLast.evaluate(el => {
+                    const icon = el.querySelector('i');
+                    const background = getComputedStyle(el).backgroundColor;
+                    return icon.getAttribute('aria-hidden') === 'true' && getComputedStyle(icon, '::before').content !== 'none'
+                        && background !== 'rgba(0, 0, 0, 0)';
+                }), true);
+                await checkCompactActions(afterLast, { max: 28 });
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-host-theme-${width}.png`, output)), animations: 'disabled' });
+                if (width === 360) {
+                    const originalViewport = hostPage.viewportSize();
+                    await hostPage.setViewportSize({ width: 320, height: originalViewport.height });
+                    await checkCompactActions(afterLast, { max: 28 });
+                    await hostPage.setViewportSize(originalViewport);
+                }
                 await setDecision(false);
                 const originalContent = await hostPage.locator('.popup-content').innerHTML();
                 for (const [state, memoryMarkup] of [
