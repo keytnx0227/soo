@@ -6710,8 +6710,15 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
     }
 }
 
+.popup.stsm-dialog-shell:not(:has(#stsm-root)):has(.stsm-coverage-popup) .popup-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding-block-end: 0;
+}
 .stsm-dialog-shell .stsm-coverage-popup {
-    height: min(67dvh, 620px);
+    flex: 1;
     min-height: 0;
     gap: 12px;
 }
@@ -6748,7 +6755,7 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
     filter: none;
 }
 .stsm-dialog-shell .stsm-coverage-list-item:focus-visible { outline: 2px solid var(--stsm-accent); }
-.stsm-dialog-shell .stsm-coverage-detail-messages { border: 0; padding: 0 2px 6px 0; gap: 9px; }
+.stsm-dialog-shell .stsm-coverage-detail-messages { border: 0; padding: 0 2px 0 0; gap: 9px; }
 .stsm-dialog-shell .stsm-coverage-detail-messages .stsm-chat-message {
     padding: 11px 12px;
     border: 0;

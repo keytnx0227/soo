@@ -532,7 +532,8 @@ try {
         const coverage = page.locator('.stsm-coverage-popup');
         await coverage.locator('.stsm-coverage-list-item.stsm-coverage-unsummarized').first().click();
         assert.equal(await coverage.locator('.stsm-coverage-map-segment.stsm-coverage-unsummarized[aria-pressed="true"]').count(), 1);
-        assert.equal(await coverage.locator('.stsm-coverage-detail-messages').evaluate(el => el.scrollHeight > el.clientHeight), true);
+        assert.ok(await coverage.locator('.stsm-coverage-detail-messages .stsm-chat-message').count() > 0);
+        const coverageMarkup = await coverage.evaluate(el => el.outerHTML);
         await page.screenshot({ path: fileURLToPath(new URL(`coverage-polish-${width}.png`, output)), fullPage: true });
         await coverage.getByRole('button', { name: '요약 범위로 지정' }).click();
         assert.equal(await main.locator('#stsm-range-start').inputValue(), '20');
@@ -767,6 +768,27 @@ try {
                 }
                 await setDecision(false);
                 const originalContent = await hostPage.locator('.popup-content').innerHTML();
+                await dialog.evaluate((el, markup) => {
+                    el.classList.add('large_dialogue_popup', 'vertical_scrolling_dialogue_popup');
+                    el.querySelector('.popup-content').innerHTML = markup;
+                }, coverageMarkup);
+                const coverageLayout = await dialog.evaluate(el => {
+                    const content = el.querySelector('.popup-content');
+                    const messages = content.querySelector('.stsm-coverage-detail-messages');
+                    const footer = el.querySelector('.popup-controls');
+                    return {
+                        gap: footer.getBoundingClientRect().top - messages.getBoundingClientRect().bottom,
+                        outerScroll: content.scrollHeight - content.clientHeight,
+                        chatScroll: messages.scrollHeight - messages.clientHeight,
+                    };
+                });
+                assert.ok(Math.abs(coverageLayout.gap) <= 1, `coverage messages meet the footer: ${coverageLayout.gap}px gap`);
+                assert.ok(coverageLayout.outerScroll <= 1 && coverageLayout.chatScroll > 0, 'coverage chat scrolls without scrolling the popup body');
+                await hostPage.screenshot({ path: fileURLToPath(new URL(`coverage-full-height-${width}.png`, output)), animations: 'disabled' });
+                await dialog.evaluate((el, markup) => {
+                    el.classList.remove('large_dialogue_popup', 'vertical_scrolling_dialogue_popup');
+                    el.querySelector('.popup-content').innerHTML = markup;
+                }, originalContent);
                 for (const [state, memoryMarkup] of [
                     ['pending', pendingMemoryMarkup], ['running', runningMemoryMarkup], ['idle', idleMemoryMarkup],
                 ]) {
