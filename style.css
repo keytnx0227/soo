@@ -6124,11 +6124,11 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 /* Color Hunt: colorhunt.co/palette/3a86ffbdb2ffffd6e0fff4f4 */
 &[data-stsm-theme="blue-candy"] {
     --stsm-theme-source-paper: #fff4f4;
-    --stsm-theme-source-panel: #ffd6e0;
+    --stsm-theme-source-panel: #f9dce3;
     --stsm-theme-surface: color-mix(in srgb, var(--stsm-theme-source-paper) 60%, white);
     --stsm-theme-bg: color-mix(in srgb, var(--stsm-theme-source-panel) 65%, var(--stsm-theme-surface));
-    --stsm-theme-raised: #bdb2ff;
-    --stsm-theme-progress: #3a86ff;
+    --stsm-theme-raised: #f1effb;
+    --stsm-theme-progress: #8eb9ff;
     --stsm-theme-fill: color-mix(in srgb, var(--stsm-theme-progress) 78%, var(--stsm-theme-text));
     --stsm-theme-on-fill: #ffffff;
     --stsm-theme-hover: color-mix(in srgb, var(--stsm-theme-progress) 65%, var(--stsm-theme-text));

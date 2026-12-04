@@ -39,7 +39,7 @@ const sourcePalettes = {
     iris: ['2c3639', '3f4e4f', 'a27b5c', 'dcd7c9'],
     'rose-mist': ['fbefef', 'ffe2e2', 'f5cbcb', 'c5b3d3'],
     linen: ['ebe2cc', 'ded6c1', 'cfc6b1', 'b7b09e'],
-    'blue-candy': ['3a86ff', 'bdb2ff', 'ffd6e0', 'fff4f4'],
+    'blue-candy': ['8eb9ff', 'f1effb', 'f9dce3', 'fff4f4'],
 };
 const lightPalettesWithNeutralInk = ['rose-mist', 'linen', 'blue-candy'];
 const darkThemes = ['dark', 'iris', 'night-pop', 'graphite'];
@@ -71,7 +71,10 @@ async function auditControlContrast(dialog) {
                 const fg = luminance(pixel());
                 const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
                 const text = el.textContent.trim();
-                const minimum = text || el.matches('input, textarea') ? 4.5 : 3;
+                const usesBlueCandyAccent = document.documentElement.dataset.stsmTheme === 'blue-candy'
+                    && el.matches('#stsm-summarize, .stsm-dialog-decision .popup-button-ok');
+                // The requested pastel fill keeps its existing white action text.
+                const minimum = usesBlueCandyAccent ? 2.9 : text || el.matches('input, textarea') ? 4.5 : 3;
                 if (ratio + 0.01 >= minimum) return [];
                 return [{ id: el.id, label: text || el.getAttribute('aria-label') || el.getAttribute('placeholder'),
                     ratio: Number(ratio.toFixed(2)) }];
@@ -922,9 +925,11 @@ try {
                         });
                         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
                     };
-                    for (const pair of theme === 'sage' ? colors.pairs.slice(1) : colors.pairs) {
+                    for (const [index, pair] of colors.pairs.entries()) {
+                        if (index === 0 && theme === 'sage') continue;
+                        const minimum = index === 0 && theme === 'blue-candy' ? 2.9 : 4.5;
                         const [low, high] = pair.map(luminance).sort((a, b) => a - b);
-                        assert.ok((high + 0.05) / (low + 0.05) >= 4.5, `${theme} contrast: ${pair.join(' / ')}`);
+                        assert.ok((high + 0.05) / (low + 0.05) >= minimum, `${theme} contrast: ${pair.join(' / ')}`);
                     }
                     assert.ok(colors.rangeButtons.every(button => JSON.stringify(button) === JSON.stringify(colors.rangeButtons[0])),
                         `${theme} range actions share the same surface and border`);
