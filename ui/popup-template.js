@@ -380,14 +380,14 @@ export function buildPopup() {
                 <span><i class="fa-solid fa-palette" aria-hidden="true"></i> 화면 테마</span>
                 <select class="text_pole" data-stsm-theme>
                     <optgroup label="라이트">
-                        <option value="light">라이트 기본</option>
-                        <option value="sage">세이지</option>
-                        <option value="rose">로즈</option>
-                        <option value="blue">블루</option>
+                        <option value="light">앰버 (기본)</option>
+                        <option value="sage">연두</option>
+                        <option value="rose">체리</option>
+                        <option value="blue">아이스 블루</option>
                     </optgroup>
                     <optgroup label="다크">
-                        <option value="dark">다크 기본</option>
-                        <option value="iris">아이리스</option>
+                        <option value="dark">민트 차콜 (기본)</option>
+                        <option value="iris">플럼 나이트</option>
                     </optgroup>
                 </select>
             </label>

@@ -692,6 +692,39 @@ try {
                 });
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-dark-${width}.png`, output)), animations: 'disabled' });
                 assert.notEqual(await afterLast.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)');
+                for (const theme of ['light', 'sage', 'rose', 'blue', 'dark', 'iris']) {
+                    await hostPage.evaluate(theme => { document.documentElement.dataset.stsmTheme = theme; }, theme);
+                    const colors = await hostPage.locator('#stsm-root').evaluate(el => {
+                        const styles = selector => getComputedStyle(el.querySelector(selector));
+                        const surface = getComputedStyle(el);
+                        const button = styles('#stsm-summarize');
+                        const progress = styles('.stsm-summary-status');
+                        return {
+                            scheme: surface.colorScheme, fill: button.backgroundColor,
+                            pairs: [
+                                [button.color, button.backgroundColor],
+                                [surface.color, surface.backgroundColor],
+                                [styles('.stsm-summary-status-item dt').color, progress.backgroundColor],
+                                [styles('.stsm-summary-status-item dd').color, progress.backgroundColor],
+                            ],
+                        };
+                    });
+                    assert.equal(colors.scheme, ['dark', 'iris'].includes(theme) ? 'dark' : 'light');
+                    if (theme === 'sage') assert.equal(colors.fill, 'rgb(157, 197, 126)', 'light green keeps the exact requested fill');
+                    const luminance = rgb => {
+                        assert.match(rgb, /^rgb\(/);
+                        const [r, g, b] = rgb.match(/\d+/g).map(part => {
+                            const value = Number(part) / 255;
+                            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+                        });
+                        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                    };
+                    for (const pair of colors.pairs) {
+                        const [low, high] = pair.map(luminance).sort((a, b) => a - b);
+                        assert.ok((high + 0.05) / (low + 0.05) >= 4.5, `${theme} contrast: ${pair.join(' / ')}`);
+                    }
+                    await hostPage.screenshot({ path: fileURLToPath(new URL(`theme-${theme}-${width}.png`, output)), animations: 'disabled' });
+                }
                 await hostPage.evaluate(() => {
                     delete document.documentElement.dataset.stsmTheme;
                     for (const panel of document.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== 'stsm-panel-records';

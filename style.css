@@ -5223,17 +5223,17 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 /* Extension surfaces own their palette, including dialogs mounted by the host. */
 :where(#stsm-root, .stsm-section-tooltip, .stsm-dialog-shell) {
     color-scheme: var(--stsm-theme-scheme, light);
-    --stsm-bg: var(--stsm-theme-bg, light-dark(#f5f6f8, #191b20));
-    --stsm-surface: var(--stsm-theme-surface, light-dark(#fdfdfe, #22252c));
-    --stsm-raised: var(--stsm-theme-raised, light-dark(#edf0f4, #2d313b));
-    --stsm-text: light-dark(#202531, #edf0f6);
-    --stsm-muted: light-dark(#586273, #adb6c6);
-    --stsm-line: var(--stsm-theme-line, light-dark(#dce1e8, #3c4350));
-    --stsm-control-line: light-dark(#8591a4, #77849a);
-    --stsm-accent: var(--stsm-theme-accent, light-dark(#294eab, #a9bfff));
-    --stsm-accent-fill: var(--stsm-theme-fill, light-dark(#3159c7, #a9bfff));
-    --stsm-on-accent: light-dark(#ffffff, #18243e);
-    --stsm-accent-soft: var(--stsm-theme-soft, light-dark(#e9effd, #2c3958));
+    --stsm-bg: var(--stsm-theme-bg);
+    --stsm-surface: var(--stsm-theme-surface);
+    --stsm-raised: var(--stsm-theme-raised);
+    --stsm-text: var(--stsm-theme-text);
+    --stsm-muted: var(--stsm-theme-muted);
+    --stsm-line: var(--stsm-theme-line);
+    --stsm-control-line: color-mix(in srgb, var(--stsm-muted) 65%, var(--stsm-line));
+    --stsm-accent: var(--stsm-theme-accent);
+    --stsm-accent-fill: var(--stsm-theme-fill);
+    --stsm-on-accent: var(--stsm-theme-on-fill);
+    --stsm-accent-soft: var(--stsm-theme-soft);
     --stsm-danger: light-dark(#a83136, #ffa4a1);
     --stsm-warning: light-dark(#865313, #f4be76);
     --stsm-font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
@@ -5947,42 +5947,83 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     border-width: 1px;
 }
 
+/* Adapted from Lospec's Azahar Streets: lospec.com/palette-list/azahar-streets */
+:root {
+    --stsm-theme-bg: #f6f4ee;
+    --stsm-theme-surface: #fffefa;
+    --stsm-theme-raised: #edeae0;
+    --stsm-theme-text: #302a24;
+    --stsm-theme-muted: #61584c;
+    --stsm-theme-line: #e0dacc;
+    --stsm-theme-accent: #69501f;
+    --stsm-theme-fill: #ccab68;
+    --stsm-theme-on-fill: #302413;
+    --stsm-theme-soft: #f6ecd4;
+}
 :root[data-stsm-theme="sage"] {
-    --stsm-theme-bg: #f3f6f2;
-    --stsm-theme-surface: #fcfdfb;
-    --stsm-theme-raised: #e9efe7;
-    --stsm-theme-line: #d8e2d5;
-    --stsm-theme-accent: #2b6344;
-    --stsm-theme-fill: #34724f;
-    --stsm-theme-soft: #e3f0e6;
+    --stsm-theme-bg: #f1f6eb;
+    --stsm-theme-surface: #fcfefa;
+    --stsm-theme-raised: #e6efdb;
+    --stsm-theme-text: #24301f;
+    --stsm-theme-muted: #50604a;
+    --stsm-theme-line: #d9e5d1;
+    --stsm-theme-accent: #3b562b;
+    --stsm-theme-fill: #9dc57e;
+    --stsm-theme-on-fill: #202d1a;
+    --stsm-theme-soft: #e7f1db;
 }
+/* Cherry Love: lospec.com/palette-list/cherry-love */
 :root[data-stsm-theme="rose"] {
-    --stsm-theme-bg: #f8f3f5;
-    --stsm-theme-surface: #fffdfd;
-    --stsm-theme-raised: #f1e8ed;
-    --stsm-theme-line: #e6d8df;
-    --stsm-theme-accent: #8a355f;
-    --stsm-theme-fill: #943f69;
-    --stsm-theme-soft: #f7e6ef;
+    --stsm-theme-bg: #fbf0ee;
+    --stsm-theme-surface: #fffdfb;
+    --stsm-theme-raised: #f5e6e3;
+    --stsm-theme-text: #371024;
+    --stsm-theme-muted: #6a4855;
+    --stsm-theme-line: #ead7d3;
+    --stsm-theme-accent: #93334f;
+    --stsm-theme-fill: #93334f;
+    --stsm-theme-on-fill: #ffffff;
+    --stsm-theme-soft: #f9e0e5;
 }
+/* Eulbink: lospec.com/palette-list/eulbink */
 :root[data-stsm-theme="blue"] {
-    --stsm-theme-bg: #f1f6fa;
+    --stsm-theme-bg: #ebf7fb;
     --stsm-theme-surface: #fcfeff;
-    --stsm-theme-raised: #e6eff5;
-    --stsm-theme-line: #d5e3ee;
-    --stsm-theme-accent: #226081;
-    --stsm-theme-fill: #286d92;
-    --stsm-theme-soft: #e2f0f9;
+    --stsm-theme-raised: #dff1f8;
+    --stsm-theme-text: #252446;
+    --stsm-theme-muted: #485b73;
+    --stsm-theme-line: #cfe4ee;
+    --stsm-theme-accent: #1e579c;
+    --stsm-theme-fill: #78d4ee;
+    --stsm-theme-on-fill: #203562;
+    --stsm-theme-soft: #d8f3fc;
 }
 :root:is([data-stsm-theme="dark"], [data-stsm-theme="iris"]) { --stsm-theme-scheme: dark; }
+/* Minty chip: lospec.com/palette-list/minty-chip */
+:root[data-stsm-theme="dark"] {
+    --stsm-theme-bg: #191e1e;
+    --stsm-theme-surface: #232a29;
+    --stsm-theme-raised: #303a38;
+    --stsm-theme-text: #e8f3ef;
+    --stsm-theme-muted: #aebfba;
+    --stsm-theme-line: #41514e;
+    --stsm-theme-accent: #92f0d9;
+    --stsm-theme-fill: #92f0d9;
+    --stsm-theme-on-fill: #142b26;
+    --stsm-theme-soft: #273f38;
+}
+/* Cryptic Ocean: lospec.com/palette-list/cryptic-ocean */
 :root[data-stsm-theme="iris"] {
-    --stsm-theme-bg: #212028;
-    --stsm-theme-surface: #2a2833;
-    --stsm-theme-raised: #353241;
-    --stsm-theme-line: #504a60;
-    --stsm-theme-accent: #d2b5f1;
-    --stsm-theme-fill: #d2b5f1;
-    --stsm-theme-soft: #40334f;
+    --stsm-theme-bg: #231c2d;
+    --stsm-theme-surface: #2d2538;
+    --stsm-theme-raised: #3a3049;
+    --stsm-theme-text: #f4edf9;
+    --stsm-theme-muted: #c2b3d1;
+    --stsm-theme-line: #514462;
+    --stsm-theme-accent: #d9bcf0;
+    --stsm-theme-fill: #d9bcf0;
+    --stsm-theme-on-fill: #2a173b;
+    --stsm-theme-soft: #443256;
 }
 
 .stsm-appearance {
@@ -6050,7 +6091,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     --stsm-scroll-thumb: color-mix(in srgb, var(--stsm-muted) 46%, transparent);
     --stsm-danger-soft: light-dark(#fbe9eb, #432934);
     --stsm-warning-soft: light-dark(#fff0d8, #423222);
-    --stsm-off-track: light-dark(#c4ccd8, #4e596c);
+    --stsm-off-track: color-mix(in srgb, var(--stsm-muted) 34%, var(--stsm-raised));
     scrollbar-color: var(--stsm-scroll-thumb) transparent;
 
     & :is(input.text_pole:not([type="range"]), textarea, select.text_pole) {
