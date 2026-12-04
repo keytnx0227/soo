@@ -44,6 +44,38 @@ const darkThemes = ['dark', 'iris', 'night-pop', 'graphite'];
 const themes = ['light', 'sage', 'rose', 'blue', ...lightPalettesWithNeutralInk, ...darkThemes];
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+async function auditControlContrast(dialog) {
+    return dialog.evaluate(surface => {
+        const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const pixel = () => ctx.getImageData(0, 0, 1, 1).data;
+        const draw = color => { ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); };
+        const luminance = pixels => [0.2126, 0.7152, 0.0722].reduce((total, weight, index) => {
+            const value = pixels[index] / 255;
+            return total + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        }, 0);
+        return [...surface.querySelectorAll('button, .popup-button, select, textarea, input[type="text"], input[type="number"]')]
+            .filter(el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+                && !el.matches(':disabled, [aria-disabled="true"]'))
+            .flatMap(el => {
+                const backgrounds = [];
+                for (let current = el; current; current = current.parentElement) {
+                    backgrounds.unshift(getComputedStyle(current).backgroundColor);
+                    if (current === surface) break;
+                }
+                ctx.clearRect(0, 0, 1, 1);
+                backgrounds.forEach(draw);
+                const bg = luminance(pixel());
+                draw(getComputedStyle(el).color);
+                const fg = luminance(pixel());
+                const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+                const text = el.textContent.trim();
+                const minimum = text || el.matches('input, textarea') ? 4.5 : 3;
+                if (ratio + 0.01 >= minimum) return [];
+                return [{ id: el.id, label: text || el.getAttribute('aria-label') || el.getAttribute('placeholder'),
+                    ratio: Number(ratio.toFixed(2)) }];
+            });
+    });
+}
 async function checkCompactActions(controls, { min = 28, max = 34, maxWidth = Infinity, sameRow = false } = {}) {
     const sizes = await controls.evaluateAll(buttons => buttons.map(el => {
         const { height, width, top, bottom } = el.getBoundingClientRect();
@@ -716,6 +748,8 @@ try {
                             neutral: [surface.backgroundColor, progress.backgroundColor, surface.color],
                             subtleButton: styles('#stsm-range-after-last').backgroundColor,
                             border: styles('#stsm-range-after-last').borderTopColor,
+                            range: styles('.stsm-range-editor').backgroundColor,
+                            areaBorders: [progress.borderTopColor, styles('.stsm-range-editor').borderTopColor],
                             leaf: surface.getPropertyValue('--stsm-theme-progress').trim(),
                             palette: [...surface].filter(key => key.startsWith('--stsm-theme-') && key !== '--stsm-theme-border')
                                 .map(key => surface.getPropertyValue(key).trim()).filter(value => /^#[\da-f]{6}$/.test(value))
@@ -731,6 +765,7 @@ try {
                     assert.equal(colors.scheme, darkThemes.includes(theme) ? 'dark' : 'light');
                     if (theme === 'sage') {
                         assert.equal(colors.leaf, '#9dc57e', 'progress keeps the original leaf color');
+                        assert.equal(colors.fill, 'rgb(157, 197, 126)', 'keeps the requested leaf-green summary button');
                         assert.equal(colors.pairs[0][0], 'rgb(255, 255, 255)', 'keeps the original white action text');
                         assert.equal(colors.pairs[3][0], 'rgb(77, 113, 62)', 'numbers use a higher-contrast leaf accent');
                         assert.equal(colors.subtleButton, 'rgb(255, 255, 255)');
@@ -751,15 +786,41 @@ try {
                         });
                         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
                     };
-                    for (const pair of colors.pairs) {
+                    for (const pair of theme === 'sage' ? colors.pairs.slice(1) : colors.pairs) {
                         const [low, high] = pair.map(luminance).sort((a, b) => a - b);
                         assert.ok((high + 0.05) / (low + 0.05) >= 4.5, `${theme} contrast: ${pair.join(' / ')}`);
                     }
                     const edge = rgbChannels(colors.border);
                     const base = rgbChannels(colors.subtleButton);
-                    assert.ok(edge.every((value, index) => Math.abs(value - base[index]) <= 0.14),
+                    const edgeDistance = Math.max(...edge.map((value, index) => Math.abs(value - base[index])));
+                    assert.ok(edgeDistance >= 0.08 && edgeDistance <= 0.14,
                         `${theme} subtle border: ${colors.border} / ${colors.subtleButton}`);
+                    if (lightPalettesWithNeutralInk.includes(theme)) {
+                        const paper = rgbChannels(colors.neutral[0]);
+                        for (const background of [colors.neutral[1], colors.range]) {
+                            assert.ok(rgbChannels(background).some((channel, index) => Math.abs(channel - paper[index]) >= 0.045),
+                                `${theme} separates panels from the paper without an outline`);
+                        }
+                        assert.deepEqual(colors.areaBorders, ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
+                    }
+                    if (['night-pop', 'graphite'].includes(theme)) {
+                        const paper = rgbChannels(colors.neutral[0]);
+                        const field = rgbChannels(colors.range);
+                        const panel = rgbChannels(colors.neutral[1]);
+                        assert.ok(field.every((channel, index) => channel - Math.max(paper[index], panel[index]) >= 0.05),
+                            `${theme} keeps inputs visible on both dark surfaces`);
+                    }
                     await hostPage.screenshot({ path: fileURLToPath(new URL(`theme-${theme}-${width}.png`, output)), animations: 'disabled' });
+                    if (width === 360) {
+                        for (const view of ['records', 'memory', 'connection', 'settings', 'summary']) {
+                            await hostPage.evaluate(view => {
+                                for (const panel of document.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== `stsm-panel-${view}`;
+                                for (const tab of document.querySelectorAll('.stsm-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === view));
+                            }, view);
+                            const issues = (await auditControlContrast(dialog)).filter(issue => theme !== 'sage' || issue.id !== 'stsm-summarize');
+                            assert.deepEqual(issues, [], `${theme} / ${view} controls`);
+                        }
+                    }
                 }
                 await hostPage.evaluate(() => {
                     delete document.documentElement.dataset.stsmTheme;
@@ -822,6 +883,18 @@ try {
                         }), true, 'relationship tools align with the name on mobile');
                     }
                     await hostPage.screenshot({ path: fileURLToPath(new URL(`atlas-editor-${mode}-${width}.png`, output)), animations: 'disabled' });
+                }
+                if (width === 360) {
+                    await dialog.locator('.popup-content').evaluate((el, markup) => { el.innerHTML = markup; }, manualAtlasMarkup);
+                    for (const theme of themes) {
+                        await hostPage.evaluate(theme => { document.documentElement.dataset.stsmTheme = theme; }, theme);
+                        assert.deepEqual(await auditControlContrast(dialog), [], `${theme} atlas editor controls`);
+                        if (['night-pop', 'graphite'].includes(theme)) {
+                            assert.equal(await dialog.locator('.stsm-atlas-editor textarea').first()
+                                .evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(56, 58, 64)');
+                            await hostPage.screenshot({ path: fileURLToPath(new URL(`atlas-editor-${theme}-360.png`, output)), animations: 'disabled' });
+                        }
+                    }
                 }
             } finally { await hostPage.close(); }
         }

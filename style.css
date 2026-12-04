@@ -5228,7 +5228,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     --stsm-raised: var(--stsm-theme-raised);
     --stsm-text: var(--stsm-theme-text);
     --stsm-muted: var(--stsm-theme-muted);
-    --stsm-line: var(--stsm-theme-border, color-mix(in srgb, var(--stsm-surface) 90%, var(--stsm-text)));
+    --stsm-line: var(--stsm-theme-border, color-mix(in srgb, var(--stsm-surface) 86%, var(--stsm-text)));
     --stsm-control-line: light-dark(#9298a3, #70737d);
     --stsm-accent: var(--stsm-theme-accent);
     --stsm-accent-fill: var(--stsm-theme-fill);
@@ -5602,11 +5602,11 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     padding: 7px 11px 4px;
     border: 1px solid var(--stsm-theme-field-edge, transparent);
     border-radius: var(--stsm-radius-surface);
-    background: var(--stsm-bg);
+    background: var(--stsm-theme-range-field, var(--stsm-bg));
 }
 .stsm-range-editor:focus-within {
     border-color: var(--stsm-control-line);
-    background: var(--stsm-surface);
+    background: var(--stsm-theme-range-field, var(--stsm-surface));
 }
 .stsm-summary-workspace .stsm-range-editor input.text_pole {
     width: 100%;
@@ -5979,6 +5979,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     --stsm-theme-control-line: #8591a4;
     --stsm-theme-accent: #4d713e;
     --stsm-theme-fill: #557b42;
+    --stsm-theme-summary-fill: #9dc57e;
     --stsm-theme-on-fill: #ffffff;
     --stsm-theme-soft: color-mix(in srgb, #9dc57e 16%, #fdfdfe);
     --stsm-theme-progress: #9dc57e;
@@ -6066,17 +6067,21 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 }
 /* Color Hunt: colorhunt.co/palette/fbefefffe2e2f5cbcbc5b3d3 */
 :root[data-stsm-theme="rose-mist"] {
-    --stsm-theme-surface: #fbefef;
-    --stsm-theme-bg: #ffe2e2;
+    --stsm-theme-source-paper: #fbefef;
+    --stsm-theme-source-panel: #ffe2e2;
+    --stsm-theme-surface: color-mix(in srgb, var(--stsm-theme-source-paper) 56%, white);
+    --stsm-theme-bg: color-mix(in srgb, var(--stsm-theme-source-panel) 70%, var(--stsm-theme-surface));
     --stsm-theme-raised: #f5cbcb;
     --stsm-theme-fill: #c5b3d3;
-    --stsm-theme-soft: var(--stsm-theme-fill);
+    --stsm-theme-soft: color-mix(in srgb, var(--stsm-theme-fill) 72%, var(--stsm-theme-surface));
     --stsm-theme-progress: var(--stsm-theme-fill);
 }
 /* Color Hunt: colorhunt.co/palette/ebe2ccded6c1cfc6b1b7b09e */
 :root[data-stsm-theme="linen"] {
-    --stsm-theme-surface: #ebe2cc;
-    --stsm-theme-bg: #ded6c1;
+    --stsm-theme-source-paper: #ebe2cc;
+    --stsm-theme-source-panel: #ded6c1;
+    --stsm-theme-surface: color-mix(in srgb, var(--stsm-theme-source-paper) 56%, white);
+    --stsm-theme-bg: color-mix(in srgb, var(--stsm-theme-source-panel) 70%, var(--stsm-theme-surface));
     --stsm-theme-raised: #cfc6b1;
     --stsm-theme-fill: #b7b09e;
     --stsm-theme-soft: var(--stsm-theme-raised);
@@ -6084,18 +6089,22 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 }
 /* Color Hunt: colorhunt.co/palette/3a86ffbdb2ffffd6e0fff4f4 */
 :root[data-stsm-theme="blue-candy"] {
-    --stsm-theme-surface: #fff4f4;
-    --stsm-theme-bg: #ffd6e0;
+    --stsm-theme-source-paper: #fff4f4;
+    --stsm-theme-source-panel: #ffd6e0;
+    --stsm-theme-surface: color-mix(in srgb, var(--stsm-theme-source-paper) 60%, white);
+    --stsm-theme-bg: color-mix(in srgb, var(--stsm-theme-source-panel) 65%, var(--stsm-theme-surface));
     --stsm-theme-raised: #bdb2ff;
     --stsm-theme-fill: #3a86ff;
-    --stsm-theme-soft: var(--stsm-theme-raised);
+    --stsm-theme-soft: color-mix(in srgb, var(--stsm-theme-raised) 76%, var(--stsm-theme-surface));
     --stsm-theme-progress: var(--stsm-theme-fill);
 }
 
 :root:is([data-stsm-theme="night-pop"], [data-stsm-theme="graphite"]) {
-    --stsm-theme-surface: #242528;
-    --stsm-theme-bg: #1b1c1f;
-    --stsm-theme-raised: #313237;
+    --stsm-theme-surface: #27282c;
+    --stsm-theme-bg: #202125;
+    --stsm-theme-raised: #33353a;
+    --stsm-theme-field: #383a40;
+    --stsm-theme-range-field: var(--stsm-theme-field);
     --stsm-theme-text: #eff0f2;
     --stsm-theme-muted: #b9bdc5;
     --stsm-theme-on-fill: #1b1c1f;
@@ -6103,10 +6112,10 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     --stsm-theme-control-line: #4d5059;
 }
 :root[data-stsm-theme="night-pop"] {
-    --stsm-theme-accent: #9bbcff;
-    --stsm-theme-fill: #f1a6ce;
-    --stsm-theme-soft: #383347;
-    --stsm-theme-hover: #f7bddb;
+    --stsm-theme-accent: #a8b9d6;
+    --stsm-theme-fill: #d8a1bd;
+    --stsm-theme-soft: #37343e;
+    --stsm-theme-hover: #e3b0cb;
 }
 :root[data-stsm-theme="graphite"] {
     --stsm-theme-accent: #c6cad0;
@@ -6416,7 +6425,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     --stsm-control-bg: var(--stsm-field-surface);
 }
 :is(#stsm-root, .stsm-dialog-shell) :where(input.text_pole:not([type="range"]), textarea, select.text_pole):focus-visible {
-    --stsm-control-bg: var(--stsm-surface);
+    --stsm-control-bg: var(--stsm-theme-field, var(--stsm-surface));
 }
 .stsm-dialog-shell :is(.stsm-prompt-preview textarea, .stsm-author-prompt) { --stsm-control-font: var(--monoFontFamily); }
 #stsm-root .stsm-range-editor input.text_pole,
@@ -6492,6 +6501,9 @@ dialog.popup.stsm-dialog-shell.stsm-dialog-decision .popup-controls .popup-butto
 :is(#stsm-root, .stsm-dialog-shell) :is(.stsm-run-button, .stsm-coverage-apply-range, .stsm-generation-actions [data-send], .stsm-memory-chat :is([data-send], [data-retry])):enabled:hover,
 dialog.popup.stsm-dialog-shell.stsm-dialog-decision .popup-controls .popup-button-ok:hover {
     --stsm-control-bg: var(--stsm-accent-hover);
+}
+#stsm-root #stsm-summarize:not(:hover) {
+    --stsm-control-bg: var(--stsm-theme-summary-fill, var(--stsm-accent-fill));
 }
 dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-decision .popup-button-ok) {
     --stsm-control-bg: var(--stsm-surface);
@@ -6613,11 +6625,11 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
 :is(#stsm-root, .stsm-dialog-shell) .stsm-atlas-editor .text_pole {
     width: 100%;
     margin: 0;
-    --stsm-control-bg: var(--stsm-bg);
+    --stsm-control-bg: var(--stsm-theme-field, var(--stsm-bg));
     --stsm-control-border: var(--stsm-line);
 }
 :is(#stsm-root, .stsm-dialog-shell) .stsm-atlas-editor .text_pole:focus-visible {
-    --stsm-control-bg: var(--stsm-surface);
+    --stsm-control-bg: var(--stsm-theme-field, var(--stsm-surface));
     --stsm-control-border: var(--stsm-control-line);
     --stsm-control-shadow: 0 0 0 2px var(--stsm-accent-soft);
 }
