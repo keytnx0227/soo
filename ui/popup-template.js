@@ -381,6 +381,7 @@ export function buildPopup() {
                 <select class="text_pole" data-stsm-theme>
                     <optgroup label="라이트">
                         <option value="light">아이보리 라벤더 (기본)</option>
+                        <option value="classic-blue">클래식 블루</option>
                         <option value="sage">연두</option>
                         <option value="rose">말린 장미</option>
                         <option value="blue">페일 블루</option>
@@ -393,6 +394,9 @@ export function buildPopup() {
                         <option value="iris">웜 차콜</option>
                         <option value="night-pop">나이트 팝</option>
                         <option value="graphite">그래파이트</option>
+                    </optgroup>
+                    <optgroup label="기존 스타일">
+                        <option value="legacy">기존 ST 스타일</option>
                     </optgroup>
                 </select>
             </label>

@@ -41,7 +41,7 @@ const sourcePalettes = {
 };
 const lightPalettesWithNeutralInk = ['rose-mist', 'linen', 'blue-candy'];
 const darkThemes = ['dark', 'iris', 'night-pop', 'graphite'];
-const themes = ['light', 'sage', 'rose', 'blue', ...lightPalettesWithNeutralInk, ...darkThemes];
+const themes = ['light', 'classic-blue', 'sage', 'rose', 'blue', ...lightPalettesWithNeutralInk, ...darkThemes];
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: 'msedge' });
 async function auditControlContrast(dialog) {
@@ -779,7 +779,12 @@ try {
                         };
                     });
                     assert.equal(colors.scheme, darkThemes.includes(theme) ? 'dark' : 'light');
-                    if (theme === 'sage') {
+                    if (theme === 'classic-blue') {
+                        assert.equal(colors.fill, 'rgb(49, 89, 199)', 'the original blue fill');
+                        assert.equal(colors.pairs[3][0], 'rgb(41, 78, 171)', 'the original blue emphasis');
+                        assert.deepEqual(colors.neutral, ['rgb(253, 253, 254)', 'rgb(245, 246, 248)', 'rgb(32, 37, 49)']);
+                        assert.equal(colors.border, 'rgba(0, 0, 0, 0)');
+                    } else if (theme === 'sage') {
                         assert.equal(colors.leaf, '#9dc57e', 'progress keeps the original leaf color');
                         assert.equal(colors.fill, 'rgb(157, 197, 126)', 'keeps the requested leaf-green summary button');
                         assert.equal(colors.pairs[0][0], 'rgb(255, 255, 255)', 'keeps the original white action text');
@@ -810,7 +815,7 @@ try {
                     }
                     assert.ok(colors.rangeButtons.every(button => JSON.stringify(button) === JSON.stringify(colors.rangeButtons[0])),
                         `${theme} range actions share the same surface and border`);
-                    if (theme !== 'sage') {
+                    if (!['sage', 'classic-blue'].includes(theme)) {
                         const edge = rgbChannels(colors.border);
                         const base = rgbChannels(colors.subtleButton);
                         const edgeDistance = Math.max(...edge.map((value, index) => Math.abs(value - base[index])));
@@ -865,6 +870,23 @@ try {
                         }
                     }
                 }
+                const legacyTheme = await hostPage.addStyleTag({ content: `
+                    :root { --SmartThemeBodyColor: #463342; --SmartThemeBlurTintColor: #fff5f8; --SmartThemeBorderColor: #dbbac5; }
+                    #stsm-root .menu_button { background-color: #e8ccd6 !important; }
+                ` });
+                await hostPage.evaluate(() => { document.documentElement.dataset.stsmTheme = 'legacy'; });
+                const legacy = await hostPage.locator('#stsm-root').evaluate(root => {
+                    const styles = getComputedStyle(root);
+                    return [styles.color, styles.getPropertyValue('--stsm-theme-fill').trim(),
+                        getComputedStyle(root.querySelector('#stsm-range-after-last')).backgroundColor,
+                        getComputedStyle(root.closest('dialog')).backgroundColor,
+                    ];
+                });
+                assert.deepEqual(legacy, ['rgb(70, 51, 66)', '', 'rgb(232, 204, 214)', 'rgb(255, 245, 248)']);
+                await hostPage.screenshot({ path: fileURLToPath(new URL(`theme-legacy-${width}.png`, output)), animations: 'disabled' });
+                await hostPage.evaluate(() => { document.documentElement.dataset.stsmTheme = 'classic-blue'; });
+                assert.equal((await inspectControl('#stsm-summarize'))[1], 'rgb(49, 89, 199)', 'modern palette returns without a reload');
+                await legacyTheme.evaluate(el => el.remove());
                 await hostPage.evaluate(() => {
                     delete document.documentElement.dataset.stsmTheme;
                     for (const panel of document.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== 'stsm-panel-records';
@@ -968,11 +990,14 @@ try {
             }
         }
         assert.equal(palettes.size, themes.length);
-        await main.getByLabel('화면 테마').selectOption('iris');
+        await main.getByLabel('화면 테마').selectOption('legacy');
+        assert.equal(await page.locator('html').getAttribute('data-stsm-theme'), 'legacy');
         await page.locator('.test-popup:not([hidden]) .test-cancel').click();
         await page.evaluate(() => window.mountThemePreview());
-        assert.equal(await main.getByLabel('화면 테마').inputValue(), 'iris');
+        assert.equal(await main.getByLabel('화면 테마').inputValue(), 'legacy');
         await main.getByRole('tab', { name: '요약 설정' }).click();
+        await main.getByLabel('화면 테마').selectOption('classic-blue');
+        assert.equal(await page.locator('html').getAttribute('data-stsm-theme'), 'classic-blue');
         await main.getByLabel('화면 테마').selectOption('light');
         await page.locator('.test-popup:not([hidden]) .test-cancel').click();
         await page.evaluate(() => window.openManual());
