@@ -4,6 +4,7 @@ const sectionSelectors = {
     memory: '.stsm-atlas-section',
     settings: '.stsm-appearance, .stsm-settings-top-groups > details, .stsm-settings-section',
 };
+const sectionScrollDuration = 160;
 
 function getSectionName(section) {
     const heading = section.querySelector(':scope > summary, :scope > h3, :scope > .stsm-section-title, .stsm-summary-status-title h3, .stsm-long-term-heading strong, .stsm-atlas-section-heading strong');
@@ -17,8 +18,31 @@ export function bindSectionNavigation(root, footer) {
     menu.innerHTML = `<summary title="이 탭의 목차"><i class="fa-solid fa-list-ul" aria-hidden="true"></i><span>목차</span></summary>
         <nav aria-label="탭 목차"></nav>`;
     const list = menu.querySelector('nav');
+    let scrollFrame;
+    const stopScroll = () => cancelAnimationFrame(scrollFrame);
+
+    const scrollToSection = (panel, section) => {
+        stopScroll();
+        const start = panel.scrollTop;
+        const target = start + section.getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientTop;
+        const end = Math.max(0, Math.min(target, panel.scrollHeight - panel.clientHeight));
+        const scroll = top => panel.scrollTo({ top, behavior: 'instant' });
+        if (Math.abs(end - start) <= 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            scroll(end);
+            return;
+        }
+        const startedAt = performance.now();
+        const step = now => {
+            const progress = Math.min(1, (now - startedAt) / sectionScrollDuration);
+            const eased = 1 - (1 - progress) ** 3;
+            scroll(start + (end - start) * eased);
+            if (progress < 1) scrollFrame = requestAnimationFrame(step);
+        };
+        scrollFrame = requestAnimationFrame(step);
+    };
 
     const refresh = () => {
+        stopScroll();
         menu.open = false;
         list.replaceChildren();
         const tab = root.dataset.activeTab;
@@ -39,7 +63,7 @@ export function bindSectionNavigation(root, footer) {
                     const heading = section.querySelector(':scope > summary, :scope > .stsm-section-title, :scope > label') || section;
                     if (!heading.hasAttribute('tabindex') && heading.tagName !== 'SUMMARY') heading.tabIndex = -1;
                     heading.focus({ preventScroll: true });
-                    section.scrollIntoView({ block: 'start', inline: 'nearest' });
+                    scrollToSection(panel, section);
                 });
                 list.append(item);
             }
@@ -58,11 +82,16 @@ export function bindSectionNavigation(root, footer) {
         if (menu.open && !menu.contains(event.target)) menu.open = false;
     };
     dialog?.addEventListener('pointerdown', closeOutside);
+    root.addEventListener('wheel', stopScroll, { passive: true });
+    root.addEventListener('touchstart', stopScroll, { passive: true });
     root.addEventListener('stsm:tab-changed', refresh);
     footer.prepend(menu);
     refresh();
     return () => {
+        stopScroll();
         dialog?.removeEventListener('pointerdown', closeOutside);
+        root.removeEventListener('wheel', stopScroll);
+        root.removeEventListener('touchstart', stopScroll);
         root.removeEventListener('stsm:tab-changed', refresh);
         menu.remove();
     };

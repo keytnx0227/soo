@@ -492,7 +492,40 @@ try {
         const contents = page.locator('.stsm-section-navigation');
         await contents.locator('summary').click();
         await page.screenshot({ path: fileURLToPath(new URL(`contents-polish-${width}.png`, output)), fullPage: true });
-        await contents.getByRole('button', { name: '장기기억 불러오기' }).click();
+        const retrievalShortcut = contents.getByRole('button', { name: '장기기억 불러오기' });
+        if (width === 360) {
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+            const movement = await retrievalShortcut.evaluate(async button => {
+                const panel = document.querySelector('#stsm-panel-summary');
+                panel.style.maxHeight = '220px';
+                panel.scrollTop = 0;
+                button.click();
+                const immediate = panel.scrollTop;
+                const samples = [];
+                const start = performance.now();
+                do {
+                    await new Promise(resolve => requestAnimationFrame(resolve));
+                    samples.push(panel.scrollTop);
+                } while (performance.now() - start < 230);
+                return { immediate, samples, end: panel.scrollTop };
+            });
+            assert.equal(movement.immediate, 0, 'navigation does not jump immediately');
+            assert.ok(movement.samples.some(top => top > 0 && top < movement.end), 'navigation moves through intermediate positions');
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            await contents.locator('summary').click();
+            const instant = await retrievalShortcut.evaluate(button => {
+                const panel = document.querySelector('#stsm-panel-summary');
+                panel.scrollTop = 0;
+                button.click();
+                const top = panel.scrollTop;
+                panel.style.removeProperty('max-height');
+                return top;
+            });
+            assert.equal(instant, movement.end, 'reduced motion reaches the same destination immediately');
+            await page.emulateMedia({ reducedMotion: null });
+        } else {
+            await retrievalShortcut.click();
+        }
         assert.equal(await main.locator('.stsm-summary-config').evaluate(el => el.open), true);
         await main.locator('.stsm-summary-config > summary').click();
         await main.getByRole('button', { name: '현황 보기' }).click();
