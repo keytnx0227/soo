@@ -478,6 +478,11 @@ try {
         }, { sources });
         await page.evaluate(() => window.mountThemePreview());
         const main = page.locator('#stsm-root');
+        const summaryConfig = main.locator('.stsm-summary-config');
+        const summaryConfigBody = summaryConfig.locator('.stsm-summary-config-body');
+        assert.equal(await summaryConfigBody.isVisible(), true, 'summary use settings open by default');
+        await summaryConfig.locator('summary').click();
+        assert.equal(await summaryConfigBody.isVisible(), false, 'summary use settings can still be collapsed');
         const longStatus = '#129 ~ #187 요약 생성 중 · 자동 번역 3개 대기 중 · 이전 청크 저장 완료';
         await page.evaluate(label => window.setPreviewStatus(label), longStatus);
         const operation = main.locator('.stsm-extension-status-operation');
@@ -1216,6 +1221,21 @@ try {
         await page.locator('.test-popup:not([hidden]) .test-submit').click();
         assert.equal(await page.evaluate(() => window.savedRecord.startId), null);
         await page.evaluate(() => window.openEdit());
+        if (width === 360) {
+            const editorDialog = page.locator('.test-popup:has(.stsm-structured-summary-editor)');
+            const addButtons = editorDialog.locator('[data-editor-add]');
+            await addButtons.first().waitFor();
+            for (const theme of themes) {
+                await page.evaluate(theme => { document.documentElement.dataset.stsmTheme = theme; }, theme);
+                assert.deepEqual(await auditControlContrast(editorDialog), [], `${theme} record editor controls`);
+                assert.deepEqual(await addButtons.evaluateAll(buttons => buttons.filter(button => {
+                    const style = getComputedStyle(button);
+                    const section = getComputedStyle(button.closest('.stsm-structured-editor-section'));
+                    return style.borderTopColor === section.backgroundColor || style.borderTopColor === 'rgba(0, 0, 0, 0)';
+                }).map(button => button.dataset.editorAdd)), [], `${theme} record editor add button outlines`);
+            }
+            await page.evaluate(() => { document.documentElement.dataset.stsmTheme = 'light'; });
+        }
         assert.equal(await page.locator('[data-manual-after]').inputValue(), '__current__');
         assert.equal(await page.locator('[data-manual-range]').isChecked(), false);
         await page.locator('[data-manual-after]').selectOption('b');

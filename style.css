@@ -6558,6 +6558,13 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
 }
 .stsm-dialog-shell .stsm-structured-summary-editor .stsm-structured-editor-title { font-size: 13px; font-weight: 640; }
 .stsm-dialog-shell .stsm-structured-summary-editor :is(textarea, input.text_pole) { background: var(--stsm-surface); }
+.stsm-dialog-shell .stsm-structured-summary-editor [data-editor-add] {
+    --stsm-control-bg: var(--stsm-surface);
+    --stsm-control-border: color-mix(in srgb, var(--stsm-bg) 76%, var(--stsm-text));
+}
+.stsm-dialog-shell .stsm-structured-summary-editor [data-editor-add]:enabled:hover {
+    --stsm-control-bg: color-mix(in srgb, var(--stsm-surface) 94%, var(--stsm-text));
+}
 .stsm-dialog-shell .stsm-manual-settings { margin-top: 9px; padding-top: 14px; }
 
 }

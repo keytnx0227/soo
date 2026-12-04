@@ -106,7 +106,7 @@ export function buildPopup({ theme = getVisualTheme(), onThemeChange = value => 
             </div>
             `}
             ${legacy ? '<div class="stsm-settings-section"><div class="stsm-section-title">요약 사용 설정</div>' : `
-            <details class="stsm-summary-config">
+            <details class="stsm-summary-config" open>
                 <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> 요약 사용 설정</summary>
                 <div class="stsm-summary-config-body">`}
                 <div class="stsm-injection-grid">
