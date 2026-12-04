@@ -6307,6 +6307,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     height: 15px;
     margin: 0;
 }
+#stsm-root .stsm-auto-hide-field > .stsm-switch { flex-basis: auto; }
 :is(#stsm-root, .stsm-dialog-shell) .stsm-switch > span {
     background: var(--stsm-off-track);
     opacity: 1;

@@ -849,6 +849,18 @@ try {
                             el.scrollIntoView({ block: 'start' });
                         });
                         await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-output-controls-${width}.png`, output)), animations: 'disabled' });
+                        const autoHide = hostPage.locator('.stsm-auto-hide-field .stsm-switch');
+                        const autoHideGroup = hostPage.locator('.stsm-settings-group:has(.stsm-auto-hide-field)');
+                        await autoHideGroup.evaluate(el => { el.open = true; });
+                        const trackSize = () => autoHide.locator('span').evaluate(el => [el.offsetWidth, el.offsetHeight]);
+                        assert.deepEqual(await trackSize(), [27, 15], 'auto-hide uses the standard pill track in its vertical field');
+                        const checkbox = autoHide.locator('input');
+                        const checked = await checkbox.isChecked();
+                        await autoHide.locator('span').click();
+                        assert.equal(await checkbox.isChecked(), !checked);
+                        assert.deepEqual(await trackSize(), [27, 15], 'toggling auto-hide keeps the track size');
+                        await autoHide.locator('span').click();
+                        await autoHideGroup.evaluate(el => { el.open = false; });
                     }
                 }
                 assert.equal(await hostPage.locator('#stsm-panel-settings').evaluate(el => {
