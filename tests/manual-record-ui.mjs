@@ -576,6 +576,17 @@ try {
                     document.querySelector('#stsm-range-start').value = '96';
                     document.querySelector('#stsm-range-end').value = '127';
                     document.activeElement.blur();
+                    document.querySelector('dialog').addEventListener('click', event => {
+                        const tab = event.target.closest('.stsm-tab');
+                        if (!tab) return;
+                        const root = tab.closest('#stsm-root');
+                        root.dataset.activeTab = tab.dataset.tab;
+                        for (const button of root.querySelectorAll('.stsm-tab')) {
+                            button.classList.toggle('stsm-tab-active', button === tab);
+                            button.setAttribute('aria-selected', String(button === tab));
+                        }
+                        for (const panel of root.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== tab.getAttribute('aria-controls');
+                    });
                 });
                 assert.equal(await hostPage.evaluate(async () => {
                     const faces = await document.fonts.load('600 14px "Pretendard Variable"', '요약');
@@ -660,7 +671,7 @@ try {
                 if (width === 360) {
                     const originalViewport = hostPage.viewportSize();
                     await hostPage.setViewportSize({ width: 320, height: originalViewport.height });
-                    await checkCompactActions(afterLast, { max: 28 });
+                    await checkCompactActions(hostPage.locator('.stsm-range-column .menu_button'), { max: 28, sameRow: true });
                     await hostPage.setViewportSize(originalViewport);
                 }
                 await setDecision(false);
@@ -737,6 +748,7 @@ try {
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-dark-${width}.png`, output)), animations: 'disabled' });
                 assert.notEqual(await afterLast.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)');
                 for (const theme of themes) {
+                    await hostPage.mouse.move(1, 1);
                     await hostPage.evaluate(theme => { document.documentElement.dataset.stsmTheme = theme; }, theme);
                     const colors = await hostPage.locator('#stsm-root').evaluate(el => {
                         const styles = selector => getComputedStyle(el.querySelector(selector));
@@ -748,6 +760,10 @@ try {
                             neutral: [surface.backgroundColor, progress.backgroundColor, surface.color],
                             subtleButton: styles('#stsm-range-after-last').backgroundColor,
                             border: styles('#stsm-range-after-last').borderTopColor,
+                            rangeButtons: [...el.querySelectorAll('.stsm-range-column .menu_button')].map(button => {
+                                const { backgroundColor, borderTopColor, borderTopWidth } = getComputedStyle(button);
+                                return [backgroundColor, borderTopColor, borderTopWidth];
+                            }),
                             range: styles('.stsm-range-editor').backgroundColor,
                             areaBorders: [progress.borderTopColor, styles('.stsm-range-editor').borderTopColor],
                             leaf: surface.getPropertyValue('--stsm-theme-progress').trim(),
@@ -769,10 +785,12 @@ try {
                         assert.equal(colors.pairs[0][0], 'rgb(255, 255, 255)', 'keeps the original white action text');
                         assert.equal(colors.pairs[3][0], 'rgb(77, 113, 62)', 'numbers use a higher-contrast leaf accent');
                         assert.equal(colors.subtleButton, 'rgb(255, 255, 255)');
+                        assert.equal(colors.border, 'rgba(0, 0, 0, 0)');
                         assert.deepEqual(colors.neutral, ['rgb(253, 253, 254)', 'rgb(245, 246, 248)', 'rgb(32, 37, 49)']);
                     } else if (sourcePalettes[theme]) {
-                        const expected = lightPalettesWithNeutralInk.includes(theme)
-                            ? [...sourcePalettes[theme], '202124', '4e5158'] : sourcePalettes[theme];
+                        const expected = [...sourcePalettes[theme]];
+                        if (lightPalettesWithNeutralInk.includes(theme)) expected.push('202124', '4e5158');
+                        if (['blue-candy', 'dark'].includes(theme)) expected.push('ffffff');
                         assert.deepEqual([...new Set(colors.palette)].sort(), expected.toSorted(), theme);
                     }
                     const rgbChannels = color => {
@@ -790,11 +808,27 @@ try {
                         const [low, high] = pair.map(luminance).sort((a, b) => a - b);
                         assert.ok((high + 0.05) / (low + 0.05) >= 4.5, `${theme} contrast: ${pair.join(' / ')}`);
                     }
-                    const edge = rgbChannels(colors.border);
-                    const base = rgbChannels(colors.subtleButton);
-                    const edgeDistance = Math.max(...edge.map((value, index) => Math.abs(value - base[index])));
-                    assert.ok(edgeDistance >= 0.08 && edgeDistance <= 0.14,
-                        `${theme} subtle border: ${colors.border} / ${colors.subtleButton}`);
+                    assert.ok(colors.rangeButtons.every(button => JSON.stringify(button) === JSON.stringify(colors.rangeButtons[0])),
+                        `${theme} range actions share the same surface and border`);
+                    if (theme !== 'sage') {
+                        const edge = rgbChannels(colors.border);
+                        const base = rgbChannels(colors.subtleButton);
+                        const edgeDistance = Math.max(...edge.map((value, index) => Math.abs(value - base[index])));
+                        assert.ok(edgeDistance >= 0.08 && edgeDistance <= 0.14,
+                            `${theme} subtle border: ${colors.border} / ${colors.subtleButton}`);
+                    }
+                    const primary = hostPage.locator('#stsm-summarize');
+                    await primary.hover();
+                    const normalAndHover = [colors.pairs[0], await primary.evaluate(el => {
+                        const { color, backgroundColor } = getComputedStyle(el);
+                        return [color, backgroundColor];
+                    })];
+                    for (const [ink, fill] of normalAndHover) {
+                        if (luminance(fill) < 0.53) assert.ok(luminance(ink) > 0.85, `${theme} dark and midtone fill uses light text`);
+                    }
+                    assert.equal((await auditControlContrast(dialog)).some(issue => issue.id === 'stsm-summarize'), false,
+                        `${theme} hovered summary button remains legible`);
+                    await hostPage.mouse.move(1, 1);
                     if (lightPalettesWithNeutralInk.includes(theme)) {
                         const paper = rgbChannels(colors.neutral[0]);
                         for (const background of [colors.neutral[1], colors.range]) {
@@ -813,12 +847,21 @@ try {
                     await hostPage.screenshot({ path: fileURLToPath(new URL(`theme-${theme}-${width}.png`, output)), animations: 'disabled' });
                     if (width === 360) {
                         for (const view of ['records', 'memory', 'connection', 'settings', 'summary']) {
-                            await hostPage.evaluate(view => {
-                                for (const panel of document.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== `stsm-panel-${view}`;
-                                for (const tab of document.querySelectorAll('.stsm-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === view));
-                            }, view);
+                            const tab = hostPage.locator(`.stsm-tab[data-tab="${view}"]`);
+                            await tab.click();
+                            assert.equal(await tab.getAttribute('aria-selected'), 'true');
                             const issues = (await auditControlContrast(dialog)).filter(issue => theme !== 'sage' || issue.id !== 'stsm-summarize');
                             assert.deepEqual(issues, [], `${theme} / ${view} controls`);
+                            if (theme === 'rose') {
+                                const clicked = await inspectControl(`.stsm-tab[data-tab="${view}"]`);
+                                await hostPage.mouse.move(1, 1);
+                                assert.deepEqual(await inspectControl(`.stsm-tab[data-tab="${view}"]`), clicked,
+                                    'selected rose tab retains its colors under the pointer');
+                                if (view === 'records') {
+                                    await tab.hover();
+                                    await hostPage.screenshot({ path: fileURLToPath(new URL('rose-records-selected-360.png', output)), animations: 'disabled' });
+                                }
+                            }
                         }
                     }
                 }
