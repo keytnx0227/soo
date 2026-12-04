@@ -5719,15 +5719,16 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     cursor: pointer;
 }
 #stsm-root .stsm-summary-status-metrics {
+    --stsm-metric-gap: 24px;
     margin: 0;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 16px;
+    column-gap: var(--stsm-metric-gap);
 }
 #stsm-root .stsm-summary-status-item {
     position: relative;
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    text-align: start;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
     gap: 5px;
     padding: 4px 0;
     border: 0;
@@ -5736,7 +5737,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     content: "";
     position: absolute;
     inset-block: 0;
-    inset-inline-start: -8px;
+    inset-inline-start: calc(var(--stsm-metric-gap) / -2);
     margin-block: auto;
     width: 1px;
     height: 24px;
