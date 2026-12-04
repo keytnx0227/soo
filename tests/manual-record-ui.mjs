@@ -11,7 +11,7 @@ for (const name of [
     'core/utils.js', 'summary/record-placement.js', 'summary/summary-record-template.js',
     'summary/summary-format.js', 'memory/people-feelings.js', 'memory/people-feelings-view.js',
     'records/structured-editor-order.js', 'records/structured-summary-editor.js', 'records/records-view.js',
-    'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'ui/popup-template.js',
+    'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'memory/atlas-editor.js', 'ui/popup-template.js',
     'summary/compression-view.js',
     'summary/range-utils.js', 'records/manual-record-settings.js', 'records/manual-atlas-draft.js', 'records/manual-atlas-view.js',
     'records/record-memory-updates-view.js', 'summary/context-block-composer.js', 'ui/section-tooltip.js',
@@ -207,6 +207,44 @@ try {
             const manual = load('records/manual-record-view.js', ['openManualRecordEditor', 'bindManualRecordView'], scope);
             window.openManual = () => { void manual.openManualRecordEditor(); };
             const popupTemplate = load('ui/popup-template.js', ['buildPopup', 'renderRecordSearchControls'], scope);
+            const fullscreenRecords = Array.from({ length: 14 }, (_, index) => ({
+                id: `fullscreen-${index}`, type: 'summary', startId: index * 5, endId: index * 5 + 4,
+                content: '정원에서 두 사람은 다시 만났다. 상처를 주는 말 대신 서로에게 부드럽게 말하기로 약속했다.\n\n“이번에는 먼저 알려줄게.”',
+                ...(index >= 12 ? { compressedBy: 'parent-record' } : {}),
+            }));
+            const { bindRecordsView } = load('records/records-view.js', ['bindRecordsView'], {
+                ...scope, ...popupTemplate,
+                getSummaryRecords: () => fullscreenRecords,
+                getSummaryRecordSourceStatuses: () => new Map([[fullscreenRecords[11].id, { state: 'stale' }]]),
+                SOURCE_STATES: { STALE: 'stale' },
+                subscribeExtensionState: () => () => {},
+                renderRecordMemoryUpdateBadge: () => '', renderRecordTagSummary: () => '',
+                renderExtensionControls() {}, bindManualRecordView() {},
+            });
+            window.openFullscreenRecords = () => {
+                const root = popupTemplate.buildPopup();
+                const unbind = bindRecordsView(root, () => {});
+                root.querySelector('#stsm-records-fullscreen').click();
+                unbind();
+            };
+            const world = { id: 'world-ui-fixture', keys: ['서쪽 항구', '안개'], content: '안개가 걷히면 서쪽 항구의 등대가 보인다.\n등대에는 첫 배가 오기 전부터 불이 켜진다.' };
+            const person = { id: 'person-ui-fixture', name: '등대지기', aliases: ['항구의 파수꾼'], role: '등대를 지키는 인물',
+                relationships: [{ targetId: 'sailor', targetName: '항해사', relationship: ['먼 바다에서 돌아올 때마다 서로 안부를 전한다.'] }] };
+            const editorScope = { ...scope,
+                getManualAtlasEntries: category => category === 'people' ? [person] : [world],
+                getAtlasProjection: () => ({ world: [world], people: [person], frontierId: 24 }),
+                getAtlasEntityCorrection: () => null,
+                updateManualAtlasEntry: async (_category, _id, value) => { window.savedAtlasFixture = value; },
+            };
+            const manualWorld = load('memory/atlas-manual-editor.js', ['showManualAtlasEntryEditor'], editorScope);
+            const atlasWorld = load('memory/atlas-editor.js', ['showAtlasEditor'], editorScope);
+            window.openWorldEditor = (manual = true) => {
+                void (manual ? manualWorld.showManualAtlasEntryEditor('world', world.id) : atlasWorld.showAtlasEditor('world', world.id))
+                    .catch(error => { window.worldEditorError = error.message; });
+            };
+            window.openPersonEditor = () => {
+                void manualWorld.showManualAtlasEntryEditor('people', person.id);
+            };
             window.mountThemePreview = () => {
                 const root = popupTemplate.buildPopup();
                 root.querySelector('#stsm-extension-enabled').checked = true;
@@ -437,6 +475,31 @@ try {
         assert.equal(await send.isEnabled(), true);
         const idleMemoryMarkup = await memoryChat.evaluate(el => el.outerHTML);
         await page.locator('.test-popup:has(.stsm-memory-chat) .test-submit').click();
+        await page.evaluate(() => window.openFullscreenRecords());
+        const fullscreen = page.locator('.stsm-records-fullscreen');
+        await fullscreen.getByRole('tab', { name: '장기기억' }).click();
+        assert.equal(await fullscreen.locator('.stsm-record').count(), 2);
+        await fullscreen.getByRole('tab', { name: '상시기억' }).click();
+        assert.equal(await fullscreen.locator('.stsm-record').count(), 12);
+        const fullscreenMarkup = await fullscreen.evaluate(el => el.outerHTML);
+        await page.locator('.test-popup:has(.stsm-records-fullscreen) .test-submit').click();
+        await page.evaluate(() => window.openWorldEditor());
+        const atlasEditor = page.locator('.stsm-atlas-editor');
+        await atlasEditor.getByRole('heading', { name: '세계 설정 직접 수정' }).waitFor();
+        const manualAtlasMarkup = await atlasEditor.evaluate(el => el.outerHTML);
+        await atlasEditor.getByText('자동 갱신 허용', { exact: true }).click();
+        await atlasEditor.getByRole('textbox', { name: '내용', exact: true }).fill('수정한 세계 설정');
+        await page.getByRole('button', { name: '수정하기', exact: true }).click();
+        assert.equal(await page.evaluate(() => window.savedAtlasFixture.content), '수정한 세계 설정');
+        assert.equal(await page.evaluate(() => window.savedAtlasFixture.allowAutoUpdate), true);
+        await page.evaluate(() => window.openWorldEditor(false));
+        await atlasEditor.getByRole('heading', { name: '서쪽 항구 수정' }).waitFor();
+        const atlasMarkup = await atlasEditor.evaluate(el => el.outerHTML);
+        await page.locator('.test-popup:has(.stsm-atlas-editor) .test-cancel').click();
+        await page.evaluate(() => window.openPersonEditor());
+        await atlasEditor.getByRole('heading', { name: '인물 직접 수정' }).waitFor();
+        const personAtlasMarkup = await atlasEditor.evaluate(el => el.outerHTML);
+        await page.locator('.test-popup:has(.stsm-atlas-editor) .test-cancel').click();
         if (hostPublic) {
             const hostPage = await browser.newPage({ viewport: { width: width === 360 ? 357 : width, height: 795 } });
             try {
@@ -621,6 +684,68 @@ try {
                     for (const tab of document.querySelectorAll('.stsm-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === 'summary'));
                 });
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-dark-${width}.png`, output)), animations: 'disabled' });
+                await hostPage.evaluate(() => {
+                    delete document.documentElement.dataset.stsmTheme;
+                    for (const panel of document.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== 'stsm-panel-records';
+                });
+                const recordsDialog = await dialog.boundingBox();
+                await dialog.evaluate((el, markup) => {
+                    el.classList.remove('wide_dialogue_popup');
+                    el.querySelector('.popup-content').innerHTML = markup;
+                }, fullscreenMarkup);
+                const narrowTheme = await hostPage.addStyleTag({ content: `
+                    body dialog.popup:not(:has(#stsm-root)) {
+                        width: 240px !important; max-width: 240px !important; height: 440px !important;
+                    }` });
+                const fullscreenDialog = await dialog.boundingBox();
+                assert.ok(fullscreenDialog.width > recordsDialog.width && fullscreenDialog.height >= recordsDialog.height,
+                    `enlarged dialog is actually bigger: ${JSON.stringify({ recordsDialog, fullscreenDialog })}`);
+                assert.equal(await dialog.locator('.stsm-record-list').evaluate(el => {
+                    const header = document.querySelector('.stsm-records-fullscreen-toolbar');
+                    const footer = document.querySelector('.popup-controls');
+                    const before = header.getBoundingClientRect().top;
+                    el.scrollTop = el.scrollHeight;
+                    const scrolled = el.scrollTop > 0 && before === header.getBoundingClientRect().top
+                        && footer.getBoundingClientRect().bottom <= innerHeight
+                        && el.scrollWidth <= el.clientWidth + 1;
+                    el.scrollTop = 0;
+                    return scrolled;
+                }), true, 'only the records list scrolls');
+                await checkCompactActions(dialog.locator('.stsm-record-actions').first().locator('button'), { max: 30, sameRow: true });
+                await hostPage.screenshot({ path: fileURLToPath(new URL(`records-fullscreen-${width}.png`, output)), animations: 'disabled' });
+                await narrowTheme.evaluate(el => el.remove());
+                await dialog.evaluate(el => {
+                    el.classList.add('stsm-dialog-decision');
+                    const footer = el.querySelector('.popup-controls');
+                    footer.querySelector('.popup-button-ok').textContent = '수정하기';
+                    const cancel = document.createElement('button');
+                    cancel.className = 'menu_button popup-button popup-button-cancel';
+                    cancel.textContent = '취소';
+                    footer.append(cancel);
+                });
+                for (const [mode, markup] of [['manual', manualAtlasMarkup], ['correction', atlasMarkup], ['person', personAtlasMarkup]]) {
+                    await dialog.locator('.popup-content').evaluate((el, markup) => { el.innerHTML = markup; }, markup);
+                    assert.equal(await dialog.locator('.stsm-atlas-editor').evaluate(el => {
+                        const fields = el.querySelector('.stsm-atlas-editor-fields');
+                        const footer = el.closest('dialog').querySelector('.popup-controls');
+                        return fields.scrollWidth <= fields.clientWidth + 1
+                            && fields.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top;
+                    }), true, `${mode} atlas form fits above the footer`);
+                    if (mode === 'person') {
+                        assert.equal(await dialog.locator('.stsm-atlas-editor-fields').evaluate(el => {
+                            const footer = el.closest('dialog').querySelector('.popup-controls');
+                            const before = footer.getBoundingClientRect().top;
+                            el.scrollTop = el.scrollHeight;
+                            return el.scrollTop > 0 && before === footer.getBoundingClientRect().top;
+                        }), true, 'long atlas forms scroll without moving the actions');
+                        if (width <= 390) assert.equal(await dialog.locator('.stsm-relationship-editor-row').evaluate(el => {
+                            const target = el.querySelector('[data-target-name]').getBoundingClientRect();
+                            const remove = el.querySelector(':scope > button').getBoundingClientRect();
+                            return Math.abs(target.top - remove.top) <= 1 && target.right < remove.left;
+                        }), true, 'relationship tools align with the name on mobile');
+                    }
+                    await hostPage.screenshot({ path: fileURLToPath(new URL(`atlas-editor-${mode}-${width}.png`, output)), animations: 'disabled' });
+                }
             } finally { await hostPage.close(); }
         }
         assert.equal(await main.locator('.stsm-summary-config-body').isVisible(), false);

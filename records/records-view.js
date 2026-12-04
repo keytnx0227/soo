@@ -213,13 +213,11 @@ async function showRecordsFullscreen(
     content.className = 'stsm-records-fullscreen';
     content.innerHTML = `
         <div class="stsm-records-fullscreen-toolbar">
-            <strong>요약 기록</strong>
-            <label class="stsm-field stsm-sort-field">
-                <select class="stsm-records-fullscreen-sort text_pole" aria-label="요약 기록 정렬">
-                    <option value="id-desc">ID 높은 순</option>
-                    <option value="id-asc">ID 낮은 순</option>
-                </select>
-            </label>
+            <h3>요약 기록</h3>
+            <select class="stsm-records-fullscreen-sort text_pole" aria-label="요약 기록 정렬">
+                <option value="id-desc">ID 높은 순</option>
+                <option value="id-asc">ID 낮은 순</option>
+            </select>
         </div>
         <div class="stsm-record-memory-browser">
             <div class="stsm-record-memory-tabs" role="tablist" aria-label="기억 종류">
@@ -227,7 +225,7 @@ async function showRecordsFullscreen(
                 <button class="stsm-record-memory-tab menu_button interactable" type="button" data-memory-view="long-term" role="tab">장기기억</button>
             </div>
             ${renderRecordSearchControls()}
-            <div class="stsm-record-list"></div>
+            <div class="stsm-record-list" role="region" aria-label="요약 기록 목록" tabindex="0"></div>
         </div>
     `;
 
@@ -267,8 +265,6 @@ async function showRecordsFullscreen(
     try {
         await new Popup(content, POPUP_TYPE.TEXT, '', {
             okButton: '닫기',
-            wide: true,
-            large: true,
             allowVerticalScrolling: false,
         }).show();
     } finally {

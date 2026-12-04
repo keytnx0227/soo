@@ -82,7 +82,10 @@ export async function showAtlasEditor(category, entityId) {
     const form = document.createElement('div');
     form.className = 'stsm-atlas-editor';
     form.innerHTML = `
-        <div class="stsm-section-title">${escapeHtml(displayName)} 수정</div>
+        <header class="stsm-atlas-editor-header">
+            <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+            <h3>${escapeHtml(displayName)} 수정</h3>
+        </header>
         <div class="stsm-atlas-editor-fields">
             ${definitions.map(definition => renderFieldEditor(definition, getPath(current, definition.path), existing[definition.path])).join('')}
             ${category === 'people' ? renderRelationshipEditor(current.relationships, existing.relationships) : ''}
@@ -299,7 +302,7 @@ function renderLock(locked = false) {
     return `
         <label class="stsm-atlas-field-lock" title="잠그면 이후 자동 변경안이 이 필드를 수정하지 못합니다.">
             <i class="fa-solid ${locked ? 'fa-lock' : 'fa-lock-open'}" aria-hidden="true"></i>
-            <input data-field-lock type="checkbox" ${locked ? 'checked' : ''} />
+            <input data-field-lock type="checkbox" aria-label="필드 잠금" ${locked ? 'checked' : ''} />
         </label>
     `;
 }
