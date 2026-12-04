@@ -5229,11 +5229,12 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     --stsm-text: var(--stsm-theme-text);
     --stsm-muted: var(--stsm-theme-muted);
     --stsm-line: var(--stsm-theme-line);
-    --stsm-control-line: color-mix(in srgb, var(--stsm-muted) 65%, var(--stsm-line));
+    --stsm-control-line: var(--stsm-theme-control-line);
     --stsm-accent: var(--stsm-theme-accent);
     --stsm-accent-fill: var(--stsm-theme-fill);
     --stsm-on-accent: var(--stsm-theme-on-fill);
     --stsm-accent-soft: var(--stsm-theme-soft);
+    --stsm-accent-hover: var(--stsm-theme-hover, var(--stsm-accent-fill));
     --stsm-danger: light-dark(#a83136, #ffa4a1);
     --stsm-warning: light-dark(#865313, #f4be76);
     --stsm-font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
@@ -5284,7 +5285,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 
     & :is(.menu_button, .popup-button):enabled:hover {
         color: var(--stsm-text);
-        background: color-mix(in srgb, var(--stsm-raised) 90%, var(--stsm-text));
+        background: var(--stsm-bg);
     }
 
     & :is(input.text_pole:not([type="range"]), select, textarea) {
@@ -5312,7 +5313,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     }
     & .stsm-generation-actions [data-send]:enabled:hover {
         color: var(--stsm-on-accent);
-        background: color-mix(in srgb, var(--stsm-accent-fill) 87%, var(--stsm-text));
+        background: var(--stsm-accent-hover);
         border-color: transparent;
     }
 }
@@ -5536,7 +5537,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     --stsm-control-shadow: var(--stsm-inset-highlight);
 }
 .stsm-dialog-shell :is([data-author-send], .stsm-atlas-review-apply):enabled:hover {
-    --stsm-control-bg: color-mix(in srgb, var(--stsm-accent-fill) 88%, var(--stsm-text));
+    --stsm-control-bg: var(--stsm-accent-hover);
 }
 .stsm-dialog-shell .stsm-atlas-review-discard {
     --stsm-control-bg: var(--stsm-danger-soft);
@@ -5599,7 +5600,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     min-height: 58px;
     min-width: 0;
     padding: 7px 11px 4px;
-    border: 1px solid transparent;
+    border: 1px solid var(--stsm-theme-field-edge, transparent);
     border-radius: var(--stsm-radius-surface);
     background: var(--stsm-bg);
 }
@@ -5679,7 +5680,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 .stsm-summary-workspace .stsm-run-button[hidden] { display: none; }
 .stsm-summary-workspace .stsm-run-button:disabled { opacity: .55; cursor: default; }
 .stsm-summary-workspace .stsm-run-button:enabled:hover {
-    background: color-mix(in srgb, var(--stsm-accent-fill) 88%, var(--stsm-text));
+    background: var(--stsm-accent-hover);
 }
 #stsm-root .stsm-summary-status {
     --stsm-coverage-ink: var(--stsm-text);
@@ -5691,7 +5692,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     padding: 13px 14px;
     color: var(--stsm-coverage-ink);
     background: var(--stsm-bg);
-    border: 1px solid transparent;
+    border: 1px solid var(--stsm-theme-field-edge, transparent);
     border-radius: 8px;
 }
 #stsm-root .stsm-summary-status-title { padding: 0; border: 0; flex-wrap: wrap; gap: 4px 8px; }
@@ -5740,8 +5741,8 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     color: var(--stsm-coverage-ink);
 }
 #stsm-summary-coverage::-webkit-progress-bar { background: var(--stsm-coverage-line); border-radius: 2px; }
-#stsm-summary-coverage::-webkit-progress-value { background: var(--stsm-accent); border-radius: 2px; }
-#stsm-summary-coverage::-moz-progress-bar { background: var(--stsm-accent); border-radius: 2px; }
+#stsm-summary-coverage::-webkit-progress-value { background: var(--stsm-theme-progress, var(--stsm-accent)); border-radius: 2px; }
+#stsm-summary-coverage::-moz-progress-bar { background: var(--stsm-theme-progress, var(--stsm-accent)); border-radius: 2px; }
 #stsm-root :is(.stsm-range-field, .stsm-field) > span:first-child {
     color: var(--stsm-muted);
     font-size: 12px;
@@ -5947,83 +5948,108 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     border-width: 1px;
 }
 
-/* Adapted from Lospec's Azahar Streets: lospec.com/palette-list/azahar-streets */
+/* Lospec Golden 6: lospec.com/palette-list/golden-6 */
 :root {
-    --stsm-theme-bg: #f6f4ee;
-    --stsm-theme-surface: #fffefa;
-    --stsm-theme-raised: #edeae0;
-    --stsm-theme-text: #302a24;
-    --stsm-theme-muted: #61584c;
-    --stsm-theme-line: #e0dacc;
-    --stsm-theme-accent: #69501f;
-    --stsm-theme-fill: #ccab68;
-    --stsm-theme-on-fill: #302413;
-    --stsm-theme-soft: #f6ecd4;
+    --stsm-theme-bg: #fafee7;
+    --stsm-theme-surface: #fafee7;
+    --stsm-theme-raised: #f2f09d;
+    --stsm-theme-text: #2c2321;
+    --stsm-theme-muted: #674936;
+    --stsm-theme-line: #dbc064;
+    --stsm-theme-control-line: #ad8041;
+    --stsm-theme-accent: #674936;
+    --stsm-theme-fill: #dbc064;
+    --stsm-theme-on-fill: #2c2321;
+    --stsm-theme-soft: #f2f09d;
+    --stsm-theme-hover: #f2f09d;
 }
+:root:not([data-stsm-theme]), :root:is([data-stsm-theme="light"], [data-stsm-theme="rose"]) {
+    --stsm-theme-field-edge: var(--stsm-theme-line);
+}
+:root:not([data-stsm-theme]), :root[data-stsm-theme="light"] {
+    --stsm-theme-tab-active: var(--stsm-theme-soft);
+}
+/* The original neutral light theme with only its emphasis colors changed. */
 :root[data-stsm-theme="sage"] {
-    --stsm-theme-bg: #f1f6eb;
-    --stsm-theme-surface: #fcfefa;
-    --stsm-theme-raised: #e6efdb;
-    --stsm-theme-text: #24301f;
-    --stsm-theme-muted: #50604a;
-    --stsm-theme-line: #d9e5d1;
-    --stsm-theme-accent: #3b562b;
+    --stsm-theme-bg: #f5f6f8;
+    --stsm-theme-surface: #fdfdfe;
+    --stsm-theme-raised: #edf0f4;
+    --stsm-theme-text: #202531;
+    --stsm-theme-muted: #586273;
+    --stsm-theme-line: #dce1e8;
+    --stsm-theme-control-line: #8591a4;
+    --stsm-theme-accent: #202531;
     --stsm-theme-fill: #9dc57e;
-    --stsm-theme-on-fill: #202d1a;
-    --stsm-theme-soft: #e7f1db;
+    --stsm-theme-on-fill: #202531;
+    --stsm-theme-soft: #9dc57e;
+    --stsm-theme-progress: #9dc57e;
+    --stsm-theme-hover: #edf0f4;
+    --stsm-theme-subtle-button: #ffffff;
+    --stsm-theme-field: color-mix(in srgb, #fdfdfe 66%, #edf0f4);
+    --stsm-theme-off-track: #c4ccd8;
 }
-/* Cherry Love: lospec.com/palette-list/cherry-love */
+/* Lospec Dno't Froget: lospec.com/palette-list/dnot-froget */
 :root[data-stsm-theme="rose"] {
-    --stsm-theme-bg: #fbf0ee;
-    --stsm-theme-surface: #fffdfb;
-    --stsm-theme-raised: #f5e6e3;
-    --stsm-theme-text: #371024;
-    --stsm-theme-muted: #6a4855;
-    --stsm-theme-line: #ead7d3;
-    --stsm-theme-accent: #93334f;
-    --stsm-theme-fill: #93334f;
-    --stsm-theme-on-fill: #ffffff;
-    --stsm-theme-soft: #f9e0e5;
+    --stsm-theme-bg: #f8e9e5;
+    --stsm-theme-surface: #f8e9e5;
+    --stsm-theme-raised: #f8e9e5;
+    --stsm-theme-text: #253657;
+    --stsm-theme-muted: #6f4367;
+    --stsm-theme-line: #a69aca;
+    --stsm-theme-control-line: #a69aca;
+    --stsm-theme-accent: #6f4367;
+    --stsm-theme-fill: #f5a1a1;
+    --stsm-theme-on-fill: #253657;
+    --stsm-theme-soft: #a69aca;
+    --stsm-theme-progress: #e76d8a;
+    --stsm-theme-hover: #f8e9e5;
+    --stsm-theme-tab-active: #f5a1a1;
 }
-/* Eulbink: lospec.com/palette-list/eulbink */
+/* Lospec BLUE GLASS: lospec.com/palette-list/blue-glass */
 :root[data-stsm-theme="blue"] {
-    --stsm-theme-bg: #ebf7fb;
-    --stsm-theme-surface: #fcfeff;
-    --stsm-theme-raised: #dff1f8;
-    --stsm-theme-text: #252446;
-    --stsm-theme-muted: #485b73;
-    --stsm-theme-line: #cfe4ee;
-    --stsm-theme-accent: #1e579c;
-    --stsm-theme-fill: #78d4ee;
-    --stsm-theme-on-fill: #203562;
-    --stsm-theme-soft: #d8f3fc;
+    --stsm-theme-bg: #a4c2cd;
+    --stsm-theme-surface: #cbdbfc;
+    --stsm-theme-raised: #a4c2cd;
+    --stsm-theme-text: #222034;
+    --stsm-theme-muted: #394c62;
+    --stsm-theme-line: #626d83;
+    --stsm-theme-control-line: #6882b6;
+    --stsm-theme-accent: #394c62;
+    --stsm-theme-fill: #6882b6;
+    --stsm-theme-on-fill: #0c0a1b;
+    --stsm-theme-soft: #83aa9c;
+    --stsm-theme-hover: #a4c2cd;
 }
 :root:is([data-stsm-theme="dark"], [data-stsm-theme="iris"]) { --stsm-theme-scheme: dark; }
-/* Minty chip: lospec.com/palette-list/minty-chip */
+/* Lospec IcyWitch: lospec.com/palette-list/icywitch */
 :root[data-stsm-theme="dark"] {
-    --stsm-theme-bg: #191e1e;
-    --stsm-theme-surface: #232a29;
-    --stsm-theme-raised: #303a38;
-    --stsm-theme-text: #e8f3ef;
-    --stsm-theme-muted: #aebfba;
-    --stsm-theme-line: #41514e;
-    --stsm-theme-accent: #92f0d9;
-    --stsm-theme-fill: #92f0d9;
-    --stsm-theme-on-fill: #142b26;
-    --stsm-theme-soft: #273f38;
+    --stsm-theme-bg: #313638;
+    --stsm-theme-surface: #32535f;
+    --stsm-theme-raised: #32535f;
+    --stsm-theme-text: #ecf3b0;
+    --stsm-theme-muted: #ecf3b0;
+    --stsm-theme-line: #0a777a;
+    --stsm-theme-control-line: #4aa881;
+    --stsm-theme-accent: #73efe8;
+    --stsm-theme-fill: #73efe8;
+    --stsm-theme-on-fill: #313638;
+    --stsm-theme-soft: #32535f;
+    --stsm-theme-hover: #ecf3b0;
 }
-/* Cryptic Ocean: lospec.com/palette-list/cryptic-ocean */
+/* Lospec pud: lospec.com/palette-list/pud */
 :root[data-stsm-theme="iris"] {
-    --stsm-theme-bg: #231c2d;
-    --stsm-theme-surface: #2d2538;
-    --stsm-theme-raised: #3a3049;
-    --stsm-theme-text: #f4edf9;
-    --stsm-theme-muted: #c2b3d1;
-    --stsm-theme-line: #514462;
-    --stsm-theme-accent: #d9bcf0;
-    --stsm-theme-fill: #d9bcf0;
-    --stsm-theme-on-fill: #2a173b;
-    --stsm-theme-soft: #443256;
+    --stsm-theme-bg: #2b0b27;
+    --stsm-theme-surface: #5b4358;
+    --stsm-theme-raised: #592656;
+    --stsm-theme-text: #c9c6b7;
+    --stsm-theme-muted: #c9c6b7;
+    --stsm-theme-line: #894a4a;
+    --stsm-theme-control-line: #a48474;
+    --stsm-theme-accent: #c9c6b7;
+    --stsm-theme-fill: #a4a478;
+    --stsm-theme-on-fill: #2b0b27;
+    --stsm-theme-soft: #592656;
+    --stsm-theme-hover: #c6b08f;
 }
 
 .stsm-appearance {
@@ -6087,11 +6113,11 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 
 /* Controls, focus, and scrolling share the same surface language. */
 :where(#stsm-root, .stsm-dialog-shell) {
-    --stsm-field-surface: color-mix(in srgb, var(--stsm-surface) 66%, var(--stsm-raised));
+    --stsm-field-surface: var(--stsm-theme-field, var(--stsm-bg));
     --stsm-scroll-thumb: color-mix(in srgb, var(--stsm-muted) 46%, transparent);
     --stsm-danger-soft: light-dark(#fbe9eb, #432934);
     --stsm-warning-soft: light-dark(#fff0d8, #423222);
-    --stsm-off-track: color-mix(in srgb, var(--stsm-muted) 34%, var(--stsm-raised));
+    --stsm-off-track: var(--stsm-theme-off-track, var(--stsm-theme-control-line));
     scrollbar-color: var(--stsm-scroll-thumb) transparent;
 
     & :is(input.text_pole:not([type="range"]), textarea, select.text_pole) {
@@ -6317,7 +6343,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 }
 /* Host themes can force colors on every default OK button. Keep the pair legible. */
 :is(#stsm-root, .stsm-dialog-shell) :where(.menu_button, .popup-button):enabled:hover {
-    --stsm-control-bg: color-mix(in srgb, var(--stsm-raised) 88%, var(--stsm-text));
+    --stsm-control-bg: var(--stsm-bg);
 }
 :is(#stsm-root, .stsm-dialog-shell) :where(.menu_button[aria-pressed="true"], .menu_button[aria-selected="true"]) {
     --stsm-control-bg: var(--stsm-accent-soft);
@@ -6350,7 +6376,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     --stsm-action-width: 100%;
     --stsm-action-height: 28px;
     --stsm-action-padding: 3px 6px;
-    --stsm-control-bg: light-dark(#fff, var(--stsm-surface));
+    --stsm-control-bg: var(--stsm-theme-subtle-button, var(--stsm-surface));
     --stsm-control-border: var(--stsm-line);
     --stsm-control-ink: var(--stsm-text);
     display: inline-flex;
@@ -6369,7 +6395,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 #stsm-root .stsm-tab[aria-selected="true"],
 #stsm-root .stsm-record-memory-tab[aria-selected="true"],
 :is(#stsm-root, .stsm-dialog-shell) .stsm-records-fullscreen .stsm-record-memory-tab[aria-selected="true"] {
-    --stsm-control-bg: var(--stsm-surface);
+    --stsm-control-bg: var(--stsm-theme-tab-active, var(--stsm-surface));
     --stsm-control-ink: var(--stsm-text);
     --stsm-control-shadow: 0 1px 2px rgb(17 24 39 / 10%);
 }
@@ -6402,7 +6428,7 @@ dialog.popup.stsm-dialog-shell.stsm-dialog-decision .popup-controls .popup-butto
 }
 :is(#stsm-root, .stsm-dialog-shell) :is(.stsm-run-button, .stsm-coverage-apply-range, .stsm-generation-actions [data-send], .stsm-memory-chat :is([data-send], [data-retry])):enabled:hover,
 dialog.popup.stsm-dialog-shell.stsm-dialog-decision .popup-controls .popup-button-ok:hover {
-    --stsm-control-bg: color-mix(in srgb, var(--stsm-accent-fill) 88%, var(--stsm-text));
+    --stsm-control-bg: var(--stsm-accent-hover);
 }
 dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-decision .popup-button-ok) {
     --stsm-control-bg: var(--stsm-surface);

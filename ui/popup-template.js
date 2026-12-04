@@ -382,8 +382,8 @@ export function buildPopup() {
                     <optgroup label="라이트">
                         <option value="light">앰버 (기본)</option>
                         <option value="sage">연두</option>
-                        <option value="rose">체리</option>
-                        <option value="blue">아이스 블루</option>
+                        <option value="rose">로즈 라벤더</option>
+                        <option value="blue">블루 글라스</option>
                     </optgroup>
                     <optgroup label="다크">
                         <option value="dark">민트 차콜 (기본)</option>

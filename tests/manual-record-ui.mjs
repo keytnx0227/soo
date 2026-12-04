@@ -29,6 +29,13 @@ for (const name of [
 ]) sources[name] = await readFile(new URL(name, root), 'utf8');
 const css = await readFile(new URL('style.css', root), 'utf8');
 const output = new URL('personal-notes/manual-record-ui/', root);
+const sourcePalettes = {
+    light: ['fafee7', 'f2f09d', 'dbc064', 'ad8041', '674936', '2c2321'],
+    rose: ['253657', '6f4367', 'e76d8a', 'f5a1a1', 'f8e9e5', 'a69aca'],
+    blue: ['0c0a1b', '222034', '394c62', '626d83', '6882b6', '83aa9c', 'a4c2cd', 'cbdbfc'],
+    dark: ['313638', '32535f', '0a777a', '4aa881', '73efe8', 'ecf3b0'],
+    iris: ['2b0b27', '592656', '5b4358', '894a4a', 'a48474', 'a4a478', 'c6b08f', 'c9c6b7'],
+};
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: 'msedge' });
 async function checkCompactActions(controls, { min = 28, max = 34, maxWidth = Infinity, sameRow = false } = {}) {
@@ -606,10 +613,9 @@ try {
                 }), true, 'summary progress precedes the range controls in the layout and DOM');
                 assert.equal(await afterLast.evaluate(el => {
                     const icon = el.querySelector('i');
-                    const background = getComputedStyle(el).backgroundColor;
+                    const style = getComputedStyle(el);
                     return icon.getAttribute('aria-hidden') === 'true' && getComputedStyle(icon, '::before').content !== 'none'
-                        && background === 'rgb(255, 255, 255)'
-                        && background !== getComputedStyle(el.previousElementSibling).backgroundColor;
+                        && style.backgroundColor === 'rgb(250, 254, 231)' && style.borderTopColor !== 'rgba(0, 0, 0, 0)';
                 }), true);
                 await checkCompactActions(afterLast, { max: 28 });
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-host-theme-${width}.png`, output)), animations: 'disabled' });
@@ -701,6 +707,11 @@ try {
                         const progress = styles('.stsm-summary-status');
                         return {
                             scheme: surface.colorScheme, fill: button.backgroundColor,
+                            neutral: [surface.backgroundColor, progress.backgroundColor, surface.color],
+                            subtleButton: styles('#stsm-range-after-last').backgroundColor,
+                            palette: [...surface].filter(key => key.startsWith('--stsm-theme-'))
+                                .map(key => surface.getPropertyValue(key).trim()).filter(value => /^#[\da-f]{6}$/.test(value))
+                                .map(value => value.slice(1)),
                             pairs: [
                                 [button.color, button.backgroundColor],
                                 [surface.color, surface.backgroundColor],
@@ -710,7 +721,13 @@ try {
                         };
                     });
                     assert.equal(colors.scheme, ['dark', 'iris'].includes(theme) ? 'dark' : 'light');
-                    if (theme === 'sage') assert.equal(colors.fill, 'rgb(157, 197, 126)', 'light green keeps the exact requested fill');
+                    if (theme === 'sage') {
+                        assert.equal(colors.fill, 'rgb(157, 197, 126)', 'light green keeps the exact requested fill');
+                        assert.equal(colors.subtleButton, 'rgb(255, 255, 255)');
+                        assert.deepEqual(colors.neutral, ['rgb(253, 253, 254)', 'rgb(245, 246, 248)', 'rgb(32, 37, 49)']);
+                    } else {
+                        assert.deepEqual([...new Set(colors.palette)].sort(), sourcePalettes[theme].toSorted(), theme);
+                    }
                     const luminance = rgb => {
                         assert.match(rgb, /^rgb\(/);
                         const [r, g, b] = rgb.match(/\d+/g).map(part => {
