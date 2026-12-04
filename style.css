@@ -924,6 +924,16 @@
     justify-content: space-between;
     gap: 8px;
 }
+.stsm-atlas-review-result-actions { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.stsm-atlas-review-result-actions > button {
+    display: inline-flex;
+    width: auto;
+    min-height: 30px;
+    margin: 0;
+    padding: 4px 9px;
+    align-items: center;
+    justify-content: center;
+}
 
 .stsm-atlas-review-result-heading span {
     font-size: 0.84rem;
@@ -1159,8 +1169,7 @@
     }
 
     .stsm-atlas-review-token,
-    .stsm-atlas-review-result-heading,
-    .stsm-atlas-review-result-actions {
+    .stsm-atlas-review-result-heading {
         align-items: stretch;
         flex-direction: column;
     }
@@ -1173,10 +1182,6 @@
         width: 100%;
         justify-content: flex-start;
         flex-wrap: wrap;
-    }
-
-    .stsm-atlas-review-result-actions > button {
-        width: 100%;
     }
 
     .stsm-atlas-review-overview-body > div {
@@ -3665,7 +3670,7 @@
 .stsm-memory-chat {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     min-width: 0;
     width: 100%;
     text-align: left;
@@ -3680,7 +3685,7 @@
     gap: 8px;
 }
 
-.stsm-memory-chat footer { justify-content: flex-end; }
+.stsm-memory-chat footer { justify-content: flex-end; gap: 6px; }
 .stsm-memory-chat [hidden] { display: none !important; }
 .stsm-memory-chat .text_pole { box-sizing: border-box; width: 100%; margin: 0; min-width: 0; }
 .stsm-memory-chat textarea { resize: vertical; }
@@ -3689,29 +3694,12 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
-    width: auto;
-    min-width: max-content;
-    height: 36px;
-    margin: 0;
-    padding: 6px 12px;
-    gap: 6px;
-    white-space: nowrap;
-    word-break: normal;
-    overflow-wrap: normal;
-    line-height: 1.2;
+    gap: 5px;
 }
 
 .stsm-memory-chat .menu_button > i { flex: 0 0 auto; }
-.stsm-memory-chat header .menu_button {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-    padding: 0;
-}
-.stsm-memory-chat [data-send] { min-width: 108px; }
 .stsm-memory-chat [data-status]:empty { display: none; }
-.stsm-memory-chat footer { padding-top: 4px; }
+.stsm-memory-chat footer { padding-top: 2px; }
 
 .stsm-memory-messages {
     min-height: 0;
@@ -3739,7 +3727,6 @@
 .stsm-memory-estimate { font-size: 0.85em; color: var(--SmartThemeQuoteColor); overflow-wrap: anywhere; }
 .stsm-memory-estimate-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .stsm-memory-estimate-row .stsm-memory-estimate { flex: 1; min-width: 0; }
-.stsm-memory-chat [data-recalculate] { min-width: 32px; width: 32px; height: 32px; padding: 0; }
 .stsm-memory-chat [data-status] { font-size: 0.85em; overflow-wrap: anywhere; }
 .stsm-memory-citation { font: inherit; color: var(--SmartThemeQuoteColor); border: none; background: transparent; padding: 0 3px; text-decoration: underline; cursor: pointer; }
 
@@ -4973,8 +4960,8 @@
 .stsm-author-token-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .stsm-manual-author .text_pole { width: 100%; min-width: 0; }
 .stsm-author-actions { display: flex; gap: 8px; justify-content: flex-end; }
-.stsm-author-actions .menu_button, .stsm-author-options > .menu_button { display: inline-flex; width: max-content; min-width: 76px; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; margin: 0; }
-.stsm-author-options > .menu_button { margin-top: 10px; }
+.stsm-author-actions .menu_button, .stsm-author-options > .menu_button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.stsm-author-options > .menu_button { --stsm-action-margin: 10px 0 0; }
 .stsm-author-status { font-size: 0.85em; overflow-wrap: anywhere; }
 .stsm-perception-entry { overflow-wrap: anywhere; }
 .stsm-perception-entry [data-perception-action="pin"][aria-pressed="true"] { color: var(--SmartThemeQuoteColor); background: var(--SmartThemeBorderColor); }
@@ -5155,23 +5142,6 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 .stsm-generation-request-settings > summary { padding: 3px 0; cursor: pointer; }
 .stsm-generation-chat > .stsm-generation-status { font-size: 11px; line-height: 1.35; }
 .stsm-generation-chat > .stsm-generation-status:empty { display: none; }
-.stsm-generation-chat .stsm-generation-actions .menu_button {
-    min-height: 28px;
-    padding: 3px 8px;
-    font-size: 12px;
-}
-dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 0;
-    height: auto;
-    min-height: 26px;
-    padding: 3px 7px;
-    margin-block: 2px;
-    font-size: 11px;
-    line-height: 1.4;
-    white-space: nowrap;
-}
 
 @font-face {
     font-family: "Pretendard Variable";
@@ -5206,6 +5176,27 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     ):focus-visible {
         outline: 2px solid var(--stsm-accent) !important;
         outline-offset: 2px !important;
+    }
+    /* Dialog action rows own their spacing without resizing tabs or record tools. */
+    :is(#stsm-root, .stsm-dialog-shell) :where(
+        .popup-controls > .popup-button, .stsm-memory-chat .menu_button, .stsm-generation-dialog .menu_button,
+        .stsm-manual-author .menu_button, .stsm-atlas-review-result-actions > .menu_button
+    ) {
+        box-sizing: border-box !important;
+        inline-size: var(--stsm-action-width, auto) !important;
+        min-inline-size: 0 !important;
+        max-inline-size: 100% !important;
+        block-size: auto !important;
+        min-block-size: var(--stsm-action-height, 30px) !important;
+        padding: var(--stsm-action-padding, 4px 9px) !important;
+        margin: var(--stsm-action-margin, 0) !important;
+        font-size: var(--stsm-action-font-size, 12px) !important;
+        font-weight: 570 !important;
+        line-height: 1.35 !important;
+        letter-spacing: 0 !important;
+        white-space: normal !important;
+        word-break: keep-all !important;
+        overflow-wrap: anywhere !important;
     }
     #stsm-root .stsm-range-editor input.text_pole:focus-visible {
         outline: none !important;
@@ -5517,17 +5508,52 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     border-radius: 0 0 var(--stsm-radius-surface) var(--stsm-radius-surface);
 }
 .popup.stsm-dialog-shell .popup-controls .menu_button {
-    width: auto;
-    min-width: 0;
-    min-height: 29px;
-    margin: 0;
-    padding: 4px 10px;
+    flex: 0 1 auto;
     border: 1px solid transparent;
     border-radius: var(--stsm-radius-control);
     color: var(--stsm-muted);
     background: var(--stsm-surface);
-    font: 560 12px/1.4 var(--stsm-font);
-    white-space: nowrap;
+}
+.stsm-dialog-shell .popup-controls > .popup-button { --stsm-action-height: 28px; }
+.stsm-dialog-shell:has(:is(.stsm-memory-chat, .stsm-generation-chat, .stsm-manual-author)) .popup-controls {
+    padding-block: 6px;
+}
+.stsm-dialog-shell:has(.stsm-generation-chat) .popup-controls > .popup-button {
+    --stsm-action-padding: 3px 8px;
+}
+.stsm-dialog-shell :is(
+    .stsm-memory-chat .menu_button_icon,
+    .stsm-generation-dialog .menu_button[aria-label],
+    .stsm-manual-author [data-author-clear]
+) {
+    --stsm-action-width: 30px;
+    --stsm-action-padding: 0;
+}
+.stsm-dialog-shell .stsm-generation-dialog > .menu_button[aria-label] { align-self: flex-start; }
+.stsm-dialog-shell .stsm-manual-author [data-author-clear] { justify-content: center; }
+.stsm-dialog-shell .stsm-generation-turn-actions .menu_button {
+    --stsm-action-width: 28px;
+    --stsm-action-height: 28px;
+    --stsm-control-bg: transparent;
+    --stsm-control-ink: var(--stsm-muted);
+    opacity: 1;
+}
+.stsm-dialog-shell .stsm-memory-chat footer .menu_button { --stsm-action-height: 32px; }
+.stsm-dialog-shell :is([data-author-send], .stsm-atlas-review-apply) {
+    --stsm-action-height: 32px;
+    --stsm-control-bg: var(--stsm-accent-fill);
+    --stsm-control-ink: var(--stsm-on-accent);
+    --stsm-control-shadow: var(--stsm-inset-highlight);
+}
+.stsm-dialog-shell :is([data-author-send], .stsm-atlas-review-apply):enabled:hover {
+    --stsm-control-bg: color-mix(in srgb, var(--stsm-accent-fill) 88%, var(--stsm-text));
+}
+.stsm-dialog-shell .stsm-atlas-review-discard {
+    --stsm-control-bg: var(--stsm-danger-soft);
+    --stsm-control-ink: var(--stsm-danger);
+}
+.stsm-dialog-shell .stsm-atlas-review-discard:enabled:hover {
+    --stsm-control-bg: color-mix(in srgb, var(--stsm-danger-soft) 85%, var(--stsm-danger));
 }
 .popup.stsm-dialog-shell .popup-controls .menu_button:hover {
     background: var(--stsm-raised);
@@ -6328,13 +6354,13 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 :is(#stsm-root, .stsm-dialog-shell) :is(.stsm-danger-text-button, #stsm-reset-connection, [data-action="reset"], [data-summary-template-action="reset"], [data-compression-template-action="reset"], .stsm-reset-extraction-rule):enabled:hover {
     --stsm-control-bg: color-mix(in srgb, var(--stsm-danger-soft) 85%, var(--stsm-danger));
 }
-:is(#stsm-root, .stsm-dialog-shell) :is(.stsm-run-button, .stsm-coverage-apply-range, .stsm-generation-actions [data-send]),
+:is(#stsm-root, .stsm-dialog-shell) :is(.stsm-run-button, .stsm-coverage-apply-range, .stsm-generation-actions [data-send], .stsm-memory-chat :is([data-send], [data-retry])),
 dialog.popup.stsm-dialog-shell.stsm-dialog-decision .popup-controls .popup-button-ok {
     --stsm-control-bg: var(--stsm-accent-fill);
     --stsm-control-ink: var(--stsm-on-accent);
     --stsm-control-shadow: var(--stsm-inset-highlight);
 }
-:is(#stsm-root, .stsm-dialog-shell) :is(.stsm-run-button, .stsm-coverage-apply-range, .stsm-generation-actions [data-send]):enabled:hover,
+:is(#stsm-root, .stsm-dialog-shell) :is(.stsm-run-button, .stsm-coverage-apply-range, .stsm-generation-actions [data-send], .stsm-memory-chat :is([data-send], [data-retry])):enabled:hover,
 dialog.popup.stsm-dialog-shell.stsm-dialog-decision .popup-controls .popup-button-ok:hover {
     --stsm-control-bg: color-mix(in srgb, var(--stsm-accent-fill) 88%, var(--stsm-text));
 }

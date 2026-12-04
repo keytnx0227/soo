@@ -19,6 +19,7 @@ for (const name of [
     'memory/people-memory.js', 'memory/item-memory.js', 'memory/commitment-memory.js', 'memory/event-memory.js', 'memory/world-memory.js',
     'records/manual-author-engine.js', 'records/manual-author-view.js',
     'records/generation-conversation.js', 'records/generation-conversation-view.js',
+    'memory/conversation-view.js',
     'memory/perception-memory.js', 'memory/perception-memory-view.js',
     'memory/atlas-layer-order.js', 'memory/atlas-anchor-transaction.js', 'memory/atlas-metadata.js',
     'memory/atlas-review-service.js', 'memory/atlas-review-view.js', 'memory/atlas-review-draft-editor.js',
@@ -30,6 +31,20 @@ const css = await readFile(new URL('style.css', root), 'utf8');
 const output = new URL('personal-notes/manual-record-ui/', root);
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+async function checkCompactActions(controls, { min = 28, max = 34, maxWidth = Infinity, sameRow = false } = {}) {
+    const sizes = await controls.evaluateAll(buttons => buttons.map(el => {
+        const { height, width, top, bottom } = el.getBoundingClientRect();
+        const line = document.createRange();
+        line.selectNodeContents(el);
+        const content = line.getBoundingClientRect();
+        return { label: el.textContent.trim() || el.getAttribute('aria-label'), height, width, top,
+            overflow: el.scrollWidth - el.clientWidth, clipped: content.bottom > bottom + 1 };
+    }));
+    assert.ok(sizes.length > 0);
+    assert.ok(sizes.every(size => size.height >= min && size.height <= max && size.width <= maxWidth
+        && size.overflow <= 1 && !size.clipped), JSON.stringify(sizes));
+    if (sameRow) assert.ok(sizes.every(size => Math.abs(size.top - sizes[0].top) <= 2), JSON.stringify(sizes));
+}
 try {
     for (const width of [360, 390, 1000]) {
         const page = await browser.newPage({ viewport: { width, height: 850 } });
@@ -42,7 +57,13 @@ try {
         await page.route('http://stsm.test/assets/PretendardVariable.woff2', route => route.fulfill({
             path: fileURLToPath(new URL('assets/PretendardVariable.woff2', root)),
         }));
+        if (hostPublic) await page.route(/^http:\/\/stsm\.test\/(?:css|webfonts)\/[\w.-]+$/, route => {
+            return route.fulfill({ path: fileURLToPath(new URL(new URL(route.request().url()).pathname.slice(1), hostPublic)) });
+        });
         await page.goto('http://stsm.test/');
+        if (hostPublic) {
+            for (const file of ['fontawesome.min.css', 'solid.min.css']) await page.addStyleTag({ url: `/css/${file}` });
+        }
         await page.addStyleTag({ content: `
             * { box-sizing: border-box; } body { margin: 0; padding: 12px; font: 14px Arial, sans-serif; color: #333; background: #f6f6f7; }
             :root { --SmartThemeBodyColor:#333; --SmartThemeBorderColor:#d4d4d8; --SmartThemeQuoteColor:#bf4670; }
@@ -105,6 +126,7 @@ try {
                             resolve(result);
                         };
                         submit.onclick = () => close(1); cancel.onclick = () => close(0);
+                        if (this.form.matches('.stsm-memory-chat')) this.options.onOpen?.();
                     });
                 }
             }
@@ -334,6 +356,23 @@ try {
             };
             window.readGeneration = () => generationScope.readGenerationConversation();
             window.resumeGeneration = () => { void generationScope.openSavedGenerationConversation(); };
+            const memoryScope = {
+                ...scope,
+                getSettings: () => ({ connectionMode: 'profile', connection: { profile: {} } }),
+                getTokenCountAsync: async () => 100,
+                getTokenCount: () => 100,
+                planConversationAsync: async () => ({ requests: 2, batches: [records] }),
+                runConversation: () => new Promise((_, fail) => { window.failMemoryRequest = fail; }),
+            };
+            const { openMemoryConversation } = load('memory/conversation-view.js', ['openMemoryConversation'], memoryScope);
+            window.openMemoryChat = () => {
+                context.chatId = 'memory-audit';
+                context.chatMetadata.stsmMemoryConversation = {
+                    draft: '', budget: 30000, evidence: '', turns: [],
+                    pending: { question: '두 사람이 언제 만났더라?', attempts: 1, cache: {} },
+                };
+                void openMemoryConversation();
+            };
             window.seedRecentGeneration = async () => {
                 const owner = generationScope.getGenerationOwner();
                 for (let index = 0; index < 6; index++) {
@@ -379,6 +418,25 @@ try {
         await hostTheme.evaluate(el => el.remove());
         assert.equal(await main.locator('.stsm-tabs').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
         assert.equal(await main.locator('.stsm-summary-workspace').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+        await page.evaluate(() => window.openMemoryChat());
+        const memoryChat = page.locator('.stsm-memory-chat');
+        const retry = memoryChat.getByRole('button', { name: '이어서 시도' });
+        const send = memoryChat.getByRole('button', { name: '질문하기' });
+        const stop = memoryChat.getByRole('button', { name: '현재 요청 후 중단' });
+        assert.equal(await retry.isVisible(), true);
+        assert.equal(await send.count(), 0);
+        await memoryChat.getByText('완료 결과를 재사용하여 중단된 질문을 이어갑니다.').waitFor();
+        const pendingMemoryMarkup = await memoryChat.evaluate(el => el.outerHTML);
+        await retry.click();
+        assert.equal(await stop.isVisible(), true);
+        assert.equal(await send.count(), 0);
+        const runningMemoryMarkup = await memoryChat.evaluate(el => el.outerHTML);
+        await page.evaluate(() => window.failMemoryRequest(new Error('mock request failed')));
+        await memoryChat.getByRole('button', { name: '진행 취소' }).click();
+        assert.equal(await send.isVisible(), true);
+        assert.equal(await send.isEnabled(), true);
+        const idleMemoryMarkup = await memoryChat.evaluate(el => el.outerHTML);
+        await page.locator('.test-popup:has(.stsm-memory-chat) .test-submit').click();
         if (hostPublic) {
             const hostPage = await browser.newPage({ viewport: { width: width === 360 ? 357 : width, height: 795 } });
             try {
@@ -455,6 +513,14 @@ try {
                     }
                     body #stsm-root input[type="checkbox"]::before,
                     body #stsm-root input[type="checkbox"]::after { content: "X" !important; }
+                    body dialog.popup .popup-controls > .menu_button,
+                    body dialog.popup .stsm-memory-chat .menu_button {
+                        min-width: 160px !important;
+                        height: 48px !important;
+                        padding: 12px 22px !important;
+                        margin: 8px !important;
+                        font-size: 18px !important;
+                    }
                 ` });
                 assert.deepEqual(await inspectControl('#stsm-summarize'), buttonColors);
                 assert.deepEqual(await inspectControl(ok), decisionColors);
@@ -468,8 +534,28 @@ try {
                 assert.equal(await hostPage.locator('#stsm-extension-enabled').isChecked(), true);
                 await hostPage.evaluate(() => document.activeElement.blur());
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-host-theme-${width}.png`, output)), animations: 'disabled' });
-                await hostileTheme.evaluate(el => el.remove());
                 await setDecision(false);
+                const originalContent = await hostPage.locator('.popup-content').innerHTML();
+                for (const [state, memoryMarkup] of [
+                    ['pending', pendingMemoryMarkup], ['running', runningMemoryMarkup], ['idle', idleMemoryMarkup],
+                ]) {
+                    await hostPage.locator('.popup-content').evaluate((el, markup) => { el.innerHTML = markup; }, memoryMarkup);
+                    const memoryControls = dialog.locator('.stsm-memory-chat button:visible, .popup-controls > .popup-button:visible');
+                    await checkCompactActions(memoryControls, { max: 32, maxWidth: 159 });
+                    if (state === 'pending') {
+                        const actions = dialog.locator('.stsm-memory-chat footer > button:visible');
+                        await checkCompactActions(actions, { sameRow: true });
+                        if (width === 360) {
+                            const originalViewport = hostPage.viewportSize();
+                            await hostPage.setViewportSize({ width: 320, height: originalViewport.height });
+                            await checkCompactActions(actions, { sameRow: true });
+                            await hostPage.setViewportSize(originalViewport);
+                        }
+                        await hostPage.screenshot({ path: fileURLToPath(new URL(`memory-chat-pending-${width}.png`, output)), animations: 'disabled' });
+                    }
+                }
+                await hostPage.locator('.popup-content').evaluate((el, markup) => { el.innerHTML = markup; }, originalContent);
+                await hostileTheme.evaluate(el => el.remove());
                 assert.equal(await hostPage.locator('.stsm-app-header').evaluate(el => {
                     const title = el.querySelector('h2').getBoundingClientRect();
                     const status = el.querySelector('.stsm-extension-status').getBoundingClientRect();
@@ -487,6 +573,8 @@ try {
                         for (const tab of document.querySelectorAll('.stsm-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === view));
                     }, view);
                     assert.equal(await hostPage.locator(`#stsm-panel-${view}`).evaluate(el => el.scrollWidth <= el.clientWidth + 2), true, `${view} fits the popup`);
+                    if (view === 'records') await checkCompactActions(hostPage.locator('.stsm-record-actions > button:visible'), { max: 30 });
+                    if (view === 'memory') await checkCompactActions(hostPage.locator('.stsm-atlas-heading-actions > button:visible'), { max: 32 });
                     await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-${view}-${width}.png`, output)), animations: 'disabled' });
                     if (view === 'memory') {
                         const warning = hostPage.locator('#stsm-people-memory-skipped');
@@ -592,6 +680,7 @@ try {
         assert.equal(await page.locator('.stsm-author-turn').count(), 4);
         await page.locator('[data-author-input]').fill('');
         await page.screenshot({ path: fileURLToPath(new URL(`author-${width}.png`, output)), fullPage: true });
+        await checkCompactActions(page.locator('.stsm-manual-author :is([data-author-clear], [data-author-send], [data-author-stop]):visible'));
         await page.locator('.test-popup:not([hidden]) .test-cancel').click();
         assert.equal(await page.locator('[data-string-value]').first().inputValue(), '', 'closing author must not modify manual inputs');
         await page.locator('[data-manual-author]').click();
@@ -837,6 +926,7 @@ try {
         assert.match(await page.locator('.stsm-atlas-review-draft-entries').innerText(), /새로운 정보/);
         assert.equal(await page.locator('.stsm-atlas-review-draft-entries pre').isVisible(), false);
         assert.equal(await page.locator('.stsm-atlas-review-result').evaluate(element => element.scrollWidth <= element.clientWidth + 1), true);
+        await checkCompactActions(page.locator('.stsm-atlas-review-result-actions > button:visible'), { sameRow: true, maxWidth: 150 });
         await page.screenshot({ path: fileURLToPath(new URL(`review-result-${width}.png`, output)), fullPage: true });
         await page.evaluate(() => window.renderReviewResult(true));
         assert.equal(await page.locator('.stsm-atlas-review-result-list').isVisible(), false);
@@ -918,6 +1008,7 @@ try {
         assert.equal(await page.locator('[data-apply]').isDisabled(), true);
         assert.match(await page.locator('[data-history]').innerText(), /응답을 직접 수정/);
         await page.screenshot({ path: fileURLToPath(new URL(`generation-bubbles-${width}.png`, output)), fullPage: true });
+        await checkCompactActions(page.locator('.test-popup:has(.stsm-generation-chat) .popup-controls > button:visible'), { max: 30, sameRow: true });
         assert.equal(await page.locator('.stsm-generation-chat').evaluate(el => {
             const history = el.querySelector('[data-history]').getBoundingClientRect();
             const composer = el.querySelector('[data-input]').getBoundingClientRect();

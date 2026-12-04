@@ -93,7 +93,7 @@ async function showConversation(context) {
             item.textContent = `질문: ${state.pending.question}`;
             $('.stsm-memory-messages').append(item);
         }
-        $('[data-send]').disabled = busy || Boolean(state.pending);
+        $('[data-send]').hidden = busy || Boolean(state.pending);
         $('[data-new]').disabled = busy;
         question.disabled = busy || Boolean(state.pending);
         budget.disabled = busy || Boolean(state.pending);
