@@ -1360,12 +1360,15 @@
 .stsm-commitment-memory-warning,
 .stsm-event-memory-warning,
 .stsm-world-memory-warning {
-    padding: 9px 10px;
-    border: 1px solid var(--SmartThemeQuoteColor);
-    border-radius: 6px;
-    background: color-mix(in srgb, transparent, var(--SmartThemeQuoteColor) 10%);
-    font-size: 0.84em;
-    line-height: 1.45;
+    gap: 3px;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: var(--stsm-radius-surface, 8px);
+    background: color-mix(in srgb, var(--stsm-warning, #865313) 7%, var(--stsm-surface, #fff));
+    color: var(--stsm-muted, inherit);
+    font-size: 12px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
 }
 
 .stsm-people-memory-warning-title,
@@ -1375,8 +1378,14 @@
 .stsm-world-memory-warning-title {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-bottom: 4px;
+    gap: 7px;
+    margin-bottom: 3px;
+    color: var(--stsm-warning, #865313);
+    font-size: 12px;
+}
+:is(.stsm-people-memory-warning, .stsm-item-memory-warning, .stsm-commitment-memory-warning,
+    .stsm-event-memory-warning, .stsm-world-memory-warning):not([hidden]) {
+    display: grid;
 }
 
 .stsm-person-card,
@@ -5172,6 +5181,64 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     font-display: swap;
 }
 
+/* Use our visual tokens when a host theme marks generic control paint important. */
+@layer stsm-control-reset {
+    :is(#stsm-root, .stsm-dialog-shell) :where(
+        .menu_button, .popup-button, .stsm-tab, .stsm-run-button,
+        .stsm-coverage-apply-range, .stsm-icon-control, .stsm-inline-action,
+        input.text_pole:not([type="range"]), textarea, select.text_pole
+    ) {
+        background-color: var(--stsm-control-bg, var(--stsm-raised)) !important;
+        background-image: none !important;
+        color: var(--stsm-control-ink, var(--stsm-text)) !important;
+        border: 1px solid var(--stsm-control-border, transparent) !important;
+        border-radius: var(--stsm-control-corner, var(--stsm-radius-control)) !important;
+        box-shadow: var(--stsm-control-shadow, none) !important;
+        font-family: var(--stsm-control-font, var(--stsm-font)) !important;
+        text-shadow: none !important;
+        filter: none !important;
+        outline: none !important;
+    }
+    :is(#stsm-root, .stsm-dialog-shell) :where(
+        .menu_button, .popup-button, .stsm-tab, .stsm-run-button,
+        .stsm-coverage-apply-range, .stsm-icon-control, .stsm-inline-action,
+        input.text_pole:not([type="range"]), textarea, select.text_pole
+    ):focus-visible {
+        outline: 2px solid var(--stsm-accent) !important;
+        outline-offset: 2px !important;
+    }
+    #stsm-root .stsm-range-editor input.text_pole:focus-visible {
+        outline: none !important;
+    }
+    :is(#stsm-root, .stsm-dialog-shell) :where(input[type="checkbox"], input[type="radio"]) {
+        appearance: auto !important;
+        accent-color: var(--stsm-accent-fill) !important;
+        background: none !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        filter: none !important;
+    }
+    :is(#stsm-root, .stsm-dialog-shell) :where(input[type="checkbox"], input[type="radio"])::before,
+    :is(#stsm-root, .stsm-dialog-shell) :where(input[type="checkbox"], input[type="radio"])::after {
+        content: none !important;
+    }
+    :is(#stsm-root, .stsm-dialog-shell) :where(input[type="checkbox"], input[type="radio"]):focus-visible {
+        outline: 2px solid var(--stsm-accent) !important;
+        outline-offset: 2px !important;
+    }
+    :is(#stsm-root, .stsm-dialog-shell) .stsm-switch input[type="checkbox"] {
+        appearance: none !important;
+        position: absolute !important;
+        inset: 0 auto auto 0 !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        clip-path: inset(50%) !important;
+        opacity: 0 !important;
+    }
+}
+
 /* Extension surfaces own their palette, including dialogs mounted by the host. */
 :where(#stsm-root, .stsm-section-tooltip, .stsm-dialog-shell) {
     color-scheme: var(--stsm-theme-scheme, light);
@@ -6108,7 +6175,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 }
 #stsm-root :is(.stsm-context-block[data-context-kind], .stsm-summary-section-toggle, .stsm-block[data-block-id]):has(.stsm-switch input:checked),
 #stsm-root .stsm-long-term-retrieval:has(.stsm-long-term-heading .stsm-switch input:checked) .stsm-long-term-heading {
-    background: var(--stsm-accent-soft);
+    background: var(--stsm-raised);
     color: var(--stsm-text);
 }
 #stsm-root .stsm-long-term-heading { padding: 8px 9px; border-radius: var(--stsm-radius-control); }
@@ -6159,6 +6226,17 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 }
 #stsm-root .stsm-settings-section { margin-top: 2px; padding-top: 16px; }
 #stsm-root .stsm-summary-section-grid { row-gap: 5px; }
+#stsm-root .stsm-settings-section.stsm-mobile-collapsible {
+    margin: 0;
+    padding: 4px 0 7px;
+    border: 0;
+}
+#stsm-root .stsm-mobile-collapsible-summary {
+    min-height: 30px;
+    margin: 0;
+}
+#stsm-root .stsm-mobile-collapsible > .stsm-summary-section-grid { margin-top: 8px; }
+#stsm-root .stsm-mobile-collapsible-summary i { color: var(--stsm-muted); font-size: 11px; }
 #stsm-root .stsm-appearance { border-bottom: 0; padding-bottom: 0; }
 #stsm-root :is(.stsm-settings-section .stsm-section-title, .stsm-atlas-section-heading, .stsm-translation-settings-title) {
     font-size: 14px;
@@ -6166,6 +6244,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 }
 #stsm-root .stsm-atlas-scroll { gap: 16px; }
 #stsm-root .stsm-atlas-section { gap: 9px; }
+#stsm-root .stsm-atlas-section:first-child { border-top: 0; }
 :where(#stsm-root, .stsm-dialog-shell) :is(.stsm-person-card, .stsm-item-card, .stsm-commitment-card, .stsm-event-card, .stsm-world-card) {
     padding: 12px;
     border-color: transparent;
@@ -6193,10 +6272,75 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     font-weight: 600;
 }
 /* Host themes can force colors on every default OK button. Keep the pair legible. */
+:is(#stsm-root, .stsm-dialog-shell) :where(.menu_button, .popup-button):enabled:hover {
+    --stsm-control-bg: color-mix(in srgb, var(--stsm-raised) 88%, var(--stsm-text));
+}
+:is(#stsm-root, .stsm-dialog-shell) :where(.menu_button[aria-pressed="true"], .menu_button[aria-selected="true"]) {
+    --stsm-control-bg: var(--stsm-accent-soft);
+    --stsm-control-ink: var(--stsm-accent);
+}
+:is(#stsm-root, .stsm-dialog-shell) :where(input.text_pole:not([type="range"]), textarea, select.text_pole) {
+    --stsm-control-bg: var(--stsm-field-surface);
+}
+:is(#stsm-root, .stsm-dialog-shell) :where(input.text_pole:not([type="range"]), textarea, select.text_pole):focus-visible {
+    --stsm-control-bg: var(--stsm-surface);
+}
+.stsm-dialog-shell :is(.stsm-prompt-preview textarea, .stsm-author-prompt) { --stsm-control-font: var(--monoFontFamily); }
+#stsm-root .stsm-range-editor input.text_pole,
+#stsm-root :is(.stsm-tab, .stsm-icon-control, .stsm-inline-action),
+#stsm-root :is(.stsm-range-column, .stsm-records-toolbar-actions) .menu_button,
+:is(#stsm-root, .stsm-dialog-shell) .stsm-record-actions .menu_button {
+    --stsm-control-bg: transparent;
+}
+#stsm-root :is(.stsm-tab, .stsm-icon-control, .stsm-inline-action),
+#stsm-root :is(.stsm-range-column, .stsm-records-toolbar-actions) .menu_button,
+:is(#stsm-root, .stsm-dialog-shell) .stsm-record-actions .menu_button {
+    --stsm-control-ink: var(--stsm-muted);
+}
+#stsm-root :is(.stsm-tab, .stsm-icon-control, .stsm-inline-action):enabled:hover,
+#stsm-root :is(.stsm-range-column, .stsm-records-toolbar-actions) .menu_button:enabled:hover,
+:is(#stsm-root, .stsm-dialog-shell) .stsm-record-actions .menu_button:enabled:hover {
+    --stsm-control-bg: var(--stsm-raised);
+}
+#stsm-root .stsm-tab[aria-selected="true"],
+#stsm-root .stsm-record-memory-tab[aria-selected="true"] {
+    --stsm-control-bg: var(--stsm-surface);
+    --stsm-control-ink: var(--stsm-text);
+    --stsm-control-shadow: 0 1px 2px rgb(17 24 39 / 10%);
+}
+#stsm-root .stsm-record-memory-tab[aria-selected="false"] {
+    --stsm-control-bg: transparent;
+    --stsm-control-ink: var(--stsm-muted);
+}
+#stsm-root #stsm-error-toggle.stsm-error-unread {
+    --stsm-control-bg: var(--stsm-danger-soft);
+    --stsm-control-ink: var(--stsm-danger);
+}
+#stsm-root .stsm-summary-content-template-block select,
+.stsm-dialog-shell .stsm-structured-summary-editor :is(textarea, input.text_pole) {
+    --stsm-control-bg: var(--stsm-surface);
+}
+#stsm-root .stsm-summary-content-template-block select { --stsm-control-border: var(--stsm-line); }
+:is(#stsm-root, .stsm-dialog-shell) :is(.stsm-danger-text-button, #stsm-reset-connection, [data-action="reset"], [data-summary-template-action="reset"], [data-compression-template-action="reset"], .stsm-reset-extraction-rule) {
+    --stsm-control-bg: var(--stsm-danger-soft);
+    --stsm-control-ink: var(--stsm-danger);
+}
+:is(#stsm-root, .stsm-dialog-shell) :is(.stsm-danger-text-button, #stsm-reset-connection, [data-action="reset"], [data-summary-template-action="reset"], [data-compression-template-action="reset"], .stsm-reset-extraction-rule):enabled:hover {
+    --stsm-control-bg: color-mix(in srgb, var(--stsm-danger-soft) 85%, var(--stsm-danger));
+}
+:is(#stsm-root, .stsm-dialog-shell) :is(.stsm-run-button, .stsm-coverage-apply-range, .stsm-generation-actions [data-send]),
 dialog.popup.stsm-dialog-shell.stsm-dialog-decision .popup-controls .popup-button-ok {
-    background: var(--stsm-accent-fill) !important;
-    color: var(--stsm-on-accent) !important;
-    border-color: transparent;
+    --stsm-control-bg: var(--stsm-accent-fill);
+    --stsm-control-ink: var(--stsm-on-accent);
+    --stsm-control-shadow: var(--stsm-inset-highlight);
+}
+:is(#stsm-root, .stsm-dialog-shell) :is(.stsm-run-button, .stsm-coverage-apply-range, .stsm-generation-actions [data-send]):enabled:hover,
+dialog.popup.stsm-dialog-shell.stsm-dialog-decision .popup-controls .popup-button-ok:hover {
+    --stsm-control-bg: color-mix(in srgb, var(--stsm-accent-fill) 88%, var(--stsm-text));
+}
+dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-decision .popup-button-ok) {
+    --stsm-control-bg: var(--stsm-surface);
+    --stsm-control-ink: var(--stsm-muted);
 }
 .stsm-dialog-shell .stsm-structured-summary-editor .stsm-structured-editor-section {
     gap: 8px;

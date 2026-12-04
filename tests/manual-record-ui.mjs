@@ -415,15 +415,61 @@ try {
                     const faces = await document.fonts.load('600 14px "Pretendard Variable"', '요약');
                     return faces.some(face => face.status === 'loaded');
                 }), true, 'the bundled Korean font is rendered');
-                const inspectButton = () => hostPage.locator('#stsm-summarize').evaluate(el => {
+                await hostPage.addStyleTag({ content: '* { transition: none !important; }' });
+                const inspectControl = selector => hostPage.locator(selector).evaluate(el => {
                     const s = getComputedStyle(el);
-                    return [s.color, s.backgroundColor];
+                    return [s.color, s.backgroundColor, s.borderTopColor, s.borderTopWidth,
+                        s.boxShadow, s.backgroundImage, s.fontFamily];
                 });
-                const buttonColors = await inspectButton();
+                const inspectSwitch = () => hostPage.locator('#stsm-extension-enabled').evaluate(el => [
+                    getComputedStyle(el).opacity, getComputedStyle(el).appearance,
+                    getComputedStyle(el, '::before').content, getComputedStyle(el, '::after').content,
+                ]);
+                const inspectCheckbox = () => hostPage.locator('#stsm-generation-chat').evaluate(el => [
+                    getComputedStyle(el).appearance, getComputedStyle(el, '::before').content,
+                ]);
+                const ok = '.popup-controls .popup-button-ok';
+                const dialog = hostPage.locator('dialog');
+                const setDecision = enabled => dialog.evaluate((el, enabled) => {
+                    el.classList.toggle('stsm-dialog-decision', enabled);
+                    el.querySelector('.popup-button-ok').textContent = enabled ? '압축하기' : '닫기';
+                }, enabled);
+                await setDecision(true);
+                const buttonColors = await inspectControl('#stsm-summarize');
+                const decisionColors = await inspectControl(ok);
+                const fieldColors = await inspectControl('#stsm-range-start');
                 assert.notEqual(buttonColors[0], buttonColors[1]);
-                const hostileTheme = await hostPage.addStyleTag({ content: '.menu_button { background: white !important; color: black !important; }' });
-                assert.deepEqual(await inspectButton(), buttonColors, 'primary action owns its styles');
+                assert.equal(decisionColors[2], 'rgba(0, 0, 0, 0)', 'confirmation has no contrasting border');
+                const hostileTheme = await hostPage.addStyleTag({ content: `
+                    body dialog.popup .popup-controls .menu_button.popup-button-ok,
+                    body #stsm-root .menu_button, body #stsm-root input.text_pole {
+                        background: white linear-gradient(red, red) !important;
+                        color: black !important;
+                        border: 3px solid crimson !important;
+                        box-shadow: 0 0 0 1px crimson !important;
+                        font-family: serif !important;
+                    }
+                    body #stsm-root input[type="checkbox"] {
+                        appearance: none !important;
+                        opacity: 1 !important;
+                    }
+                    body #stsm-root input[type="checkbox"]::before,
+                    body #stsm-root input[type="checkbox"]::after { content: "X" !important; }
+                ` });
+                assert.deepEqual(await inspectControl('#stsm-summarize'), buttonColors);
+                assert.deepEqual(await inspectControl(ok), decisionColors);
+                assert.deepEqual(await inspectControl('#stsm-range-start'), fieldColors);
+                assert.deepEqual(await inspectSwitch(), ['0', 'none', 'none', 'none']);
+                assert.deepEqual(await inspectCheckbox(), ['auto', 'none']);
+                await hostPage.locator('#stsm-extension-enabled').focus();
+                await hostPage.keyboard.press('Space');
+                assert.equal(await hostPage.locator('#stsm-extension-enabled').isChecked(), false);
+                await hostPage.keyboard.press('Space');
+                assert.equal(await hostPage.locator('#stsm-extension-enabled').isChecked(), true);
+                await hostPage.evaluate(() => document.activeElement.blur());
+                await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-host-theme-${width}.png`, output)), animations: 'disabled' });
                 await hostileTheme.evaluate(el => el.remove());
+                await setDecision(false);
                 assert.equal(await hostPage.locator('.stsm-app-header').evaluate(el => {
                     const title = el.querySelector('h2').getBoundingClientRect();
                     const status = el.querySelector('.stsm-extension-status').getBoundingClientRect();
@@ -442,6 +488,24 @@ try {
                     }, view);
                     assert.equal(await hostPage.locator(`#stsm-panel-${view}`).evaluate(el => el.scrollWidth <= el.clientWidth + 2), true, `${view} fits the popup`);
                     await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-${view}-${width}.png`, output)), animations: 'disabled' });
+                    if (view === 'memory') {
+                        const warning = hostPage.locator('#stsm-people-memory-skipped');
+                        assert.equal(await warning.isVisible(), false);
+                        await warning.evaluate(el => {
+                            el.innerHTML = '<div class="stsm-people-memory-warning-title"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><strong>확인이 필요한 도감 데이터</strong></div><div>미적용 변경안 2개</div>';
+                            el.hidden = false;
+                        });
+                        assert.equal(await warning.isVisible(), true);
+                        await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-atlas-warning-${width}.png`, output)), animations: 'disabled' });
+                    }
+                    if (view === 'settings') {
+                        const switches = hostPage.locator('#stsm-panel-settings .stsm-mobile-collapsible').first();
+                        await switches.evaluate(el => {
+                            el.open = true;
+                            el.scrollIntoView({ block: 'start' });
+                        });
+                        await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-output-controls-${width}.png`, output)), animations: 'disabled' });
+                    }
                 }
                 assert.equal(await hostPage.locator('#stsm-panel-settings').evaluate(el => {
                     el.scrollTop = el.scrollHeight;
