@@ -34,7 +34,7 @@ try {
                 show() {
                     const previous = document.querySelector('.test-popup:not([hidden])');
                     if (previous) previous.hidden = true;
-                    const host = document.createElement('section'); host.className = 'test-popup'; host.append(this.content);
+                    const host = document.createElement('section'); host.className = 'stsm-dialog-shell test-popup'; host.append(this.content);
                     const close = document.createElement('button'); close.className = 'test-submit'; close.textContent = this.options.okButton;
                     host.append(close); document.body.append(host);
                     return new Promise(resolve => { close.onclick = async () => {

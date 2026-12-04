@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
 import { bindManualRecordView } from './manual-record-view.js';
 import { compareRecordPosition, hasMessageRange, recordRangeLabel } from '../summary/record-placement.js';
 import { getTokenCount } from '../../../../../scripts/tokenizers.js';

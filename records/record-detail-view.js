@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from '../ui/extension-popup.js';
 import { collectChatRangeMessages, renderChatMessage } from './chat-message-view.js';
 import { getSummaryRecordSourceStatus, SOURCE_STATES } from '../summary/source-tracking.js';
 import { getSummaryRecord, updateSummaryRecordContent } from '../summary/summary-store.js';

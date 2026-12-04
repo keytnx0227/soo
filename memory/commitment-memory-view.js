@@ -1,4 +1,4 @@
-import { Popup } from '../../../../../scripts/popup.js';
+import { Popup } from '../ui/extension-popup.js';
 import { formatAtlasSourceRange } from './atlas-source-record.js';
 import { beginOperation, endOperation } from '../core/extension-state.js';
 import { escapeHtml } from '../core/utils.js';

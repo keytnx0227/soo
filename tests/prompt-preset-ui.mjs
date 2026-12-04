@@ -43,7 +43,7 @@ try {
                     const overlay = document.createElement('div');
                     overlay.className = 'test-overlay';
                     const dialog = document.createElement('div');
-                    dialog.className = 'test-dialog';
+                    dialog.className = 'stsm-dialog-shell test-dialog';
                     dialog.setAttribute('role', 'dialog');
                     const footer = document.createElement('div');
                     footer.className = 'test-footer';

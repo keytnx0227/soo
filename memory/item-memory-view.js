@@ -1,6 +1,6 @@
 import { escapeHtml } from '../core/utils.js';
 import { formatAtlasSourceRange } from './atlas-source-record.js';
-import { Popup } from '../../../../../scripts/popup.js';
+import { Popup } from '../ui/extension-popup.js';
 import { beginOperation, endOperation } from '../core/extension-state.js';
 import { addExtensionErrorLog } from '../diagnostics/summary-error-state.js';
 import { excludeAtlasEntity, resetAtlasEntity, restoreAtlasEntity, showAtlasEditor } from './atlas-editor.js';

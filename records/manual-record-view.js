@@ -1,4 +1,4 @@
-import { Popup, POPUP_RESULT, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_RESULT, POPUP_TYPE } from '../ui/extension-popup.js';
 import { createId } from '../core/utils.js';
 import { getSettings } from '../core/settings.js';
 import { getExtensionState } from '../core/extension-state.js';

@@ -1,6 +1,6 @@
 import { escapeHtml } from '../core/utils.js';
 import { formatAtlasSourceRange } from './atlas-source-record.js';
-import { Popup, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
 import { beginOperation, endOperation } from '../core/extension-state.js';
 import { getSettings, SUMMARY_CONTEXT_BLOCK_KINDS } from '../core/settings.js';
 import { addExtensionErrorLog } from '../diagnostics/summary-error-state.js';

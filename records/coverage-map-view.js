@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
 import { collectChatRangeMessages, renderChatMessage } from './chat-message-view.js';
 import { getCoverageSegments } from '../summary/range-utils.js';
 import { addExtensionErrorLog } from '../diagnostics/summary-error-state.js';

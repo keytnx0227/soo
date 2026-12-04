@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from '../ui/extension-popup.js';
 import { beginOperation, endOperation, getExtensionState } from '../core/extension-state.js';
 import { escapeHtml } from '../core/utils.js';
 import { createPromptPresetBackup, downloadPromptPresetBackup, importPromptPresetBackup, readPromptPresetBackup } from './prompt-preset-transfer.js';

@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from '../ui/extension-popup.js';
 import { getEditableAtlasReviewUpdates } from './atlas-review-service.js';
 import { showManualAtlasEntryEditor } from './atlas-manual-editor.js';
 import { showPerceptionUpdateEditor } from './perception-memory-view.js';

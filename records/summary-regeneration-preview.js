@@ -1,4 +1,4 @@
-import { Popup, POPUP_RESULT, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_RESULT, POPUP_TYPE } from '../ui/extension-popup.js';
 import { escapeHtml } from '../core/utils.js';
 import { renderRecordMemoryUpdateDetails } from './record-memory-updates-view.js';
 import { getRegenerationReferences, regenerationReferenceSignature, resolveRegeneration, validateResolvedRegeneration } from './regeneration-review.js';

@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
 import { addExtensionErrorLog } from '../diagnostics/summary-error-state.js';
 import { bindCommitmentMemoryView, renderCommitmentMemory } from './commitment-memory-view.js';
 import { bindEventMemoryView, renderEventMemory } from './event-memory-view.js';

@@ -4,7 +4,7 @@ export function bindRegenerationPending(root, onReview) {
     const container = document.createElement('div');
     container.className = 'stsm-regeneration-pending';
     container.setAttribute('aria-live', 'polite');
-    root.querySelector('.stsm-extension-status').after(container);
+    root.querySelector('.stsm-tabs').after(container);
     let busy = false;
     const render = () => {
         container.replaceChildren();
@@ -39,7 +39,7 @@ export function bindRegenerationPending(root, onReview) {
             review.onclick = () => run(() => onReview(draft));
             discard.onclick = () => run(async () => {
                 const sourceChat = SillyTavern.getContext().chat;
-                const { Popup } = await import('../../../../../scripts/popup.js');
+                const { Popup } = await import('./extension-popup.js');
                 if (!await Popup.show.confirm('초안 버리기', '재생성 초안을 버릴까요? 기존 기록은 변경되지 않습니다.')) return;
                 if (SillyTavern.getContext().chat !== sourceChat) throw new Error('채팅방이 변경되었습니다.');
                 await savePendingRegenerations(getPendingRegenerations().filter(item => item.id !== draft.id));

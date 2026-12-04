@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from '../ui/extension-popup.js';
 import { getTokenCountAsync } from '../../../../../scripts/tokenizers.js';
 import { generateSummary } from '../connection/generation.js';
 import { beginOperation, endOperation } from '../core/extension-state.js';

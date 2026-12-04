@@ -53,14 +53,18 @@ export function buildPopup() {
                     <div class="stsm-summary-input-row">
                         <div class="stsm-range-inputs">
                             <div class="stsm-range-column">
-                                <label for="stsm-range-start">시작 ID</label>
-                                <input id="stsm-range-start" class="text_pole" type="number" min="0" placeholder="0" aria-label="요약 시작 채팅 ID" />
+                                <div class="stsm-range-editor">
+                                    <label for="stsm-range-start">시작 ID</label>
+                                    <input id="stsm-range-start" class="text_pole" type="number" min="0" placeholder="0" aria-label="요약 시작 채팅 ID" />
+                                </div>
                                 <button id="stsm-range-after-last" class="menu_button interactable" type="button">최근 요약 다음</button>
                             </div>
                             <span class="stsm-range-separator" aria-hidden="true">–</span>
                             <div class="stsm-range-column">
-                                <label for="stsm-range-end">종료 ID</label>
-                                <input id="stsm-range-end" class="text_pole" type="number" min="0" placeholder="0" aria-label="요약 종료 채팅 ID" />
+                                <div class="stsm-range-editor">
+                                    <label for="stsm-range-end">종료 ID</label>
+                                    <input id="stsm-range-end" class="text_pole" type="number" min="0" placeholder="0" aria-label="요약 종료 채팅 ID" />
+                                </div>
                                 <div class="stsm-range-chunk-actions">
                                     <button id="stsm-range-chunk-minus" class="menu_button interactable" type="button">− 청크</button>
                                     <button id="stsm-range-chunk-plus" class="menu_button interactable" type="button">+ 청크</button>

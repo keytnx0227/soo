@@ -1,4 +1,4 @@
-import { Popup, POPUP_RESULT, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_RESULT, POPUP_TYPE } from '../ui/extension-popup.js';
 import { attachCompressionReferences, getCompressionInputSources, compressionDataForModel } from '../summary/compression-references.js';
 import { hasMessageRange, recordRangeLabel } from '../summary/record-placement.js';
 import {

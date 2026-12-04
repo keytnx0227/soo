@@ -37,6 +37,9 @@ try {
             contentType: 'text/html',
             body: '<html lang="ko"><body><main id="test-root"></main></body></html>',
         }));
+        await page.route('http://stsm.test/assets/PretendardVariable.woff2', route => route.fulfill({
+            path: fileURLToPath(new URL('assets/PretendardVariable.woff2', root)),
+        }));
         await page.goto('http://stsm.test/');
         await page.addStyleTag({ content: `
             * { box-sizing: border-box; } body { margin: 0; padding: 12px; font: 14px Arial, sans-serif; color: #333; background: #f6f6f7; }
@@ -69,19 +72,29 @@ try {
             window.SillyTavern = { getContext: () => context };
             class Popup {
                 static show = { confirm: async () => !window.cancelConfirm };
-                constructor(form, type, value, options) { this.form = form; this.options = options; }
+                constructor(form, type, value, options) { this.form = form; this.type = type; this.options = options; }
                 show() {
                     this.parent = document.querySelector('.test-popup:last-child');
                     if (this.parent) this.parent.hidden = true;
                     const host = document.createElement('dialog');
                     host.open = true;
-                    host.className = 'popup test-popup';
-                    host.append(this.form);
+                    host.className = 'popup stsm-dialog-shell test-popup';
+                    host.classList.toggle('stsm-dialog-decision', this.type === 1);
+                    const body = document.createElement('div');
+                    body.className = 'popup-body';
+                    const content = document.createElement('div');
+                    content.className = 'popup-content';
+                    content.append(this.form);
+                    const footer = document.createElement('div');
+                    footer.className = 'popup-controls';
                     const submit = document.createElement('button');
-                    submit.className = 'test-submit popup-button popup-button-ok'; submit.textContent = this.options.okButton;
+                    submit.className = 'test-submit menu_button popup-button popup-button-ok'; submit.textContent = this.options.okButton;
                     const cancel = document.createElement('button');
-                    cancel.className = 'test-cancel popup-button popup-button-cancel'; cancel.textContent = this.options.cancelButton || '취소';
-                    host.append(submit, cancel); document.querySelector('#test-root').append(host);
+                    cancel.className = 'test-cancel menu_button popup-button popup-button-cancel'; cancel.textContent = this.options.cancelButton || '취소';
+                    footer.append(submit, cancel);
+                    body.append(content, footer);
+                    host.append(body);
+                    document.querySelector('#test-root').append(host);
                     return new Promise(resolve => {
                         const close = async result => {
                             this.result = result;
@@ -321,12 +334,14 @@ try {
                         <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/css/popup.css">
                         <link rel="stylesheet" href="/css/fontawesome.min.css"><link rel="stylesheet" href="/css/solid.min.css">
                         <link rel="stylesheet" href="/extension.css">
-                        <dialog class="popup wide_dialogue_popup"><div class="popup-body">
+                        <dialog class="popup stsm-dialog-shell wide_dialogue_popup"><div class="popup-body">
                             <div class="popup-content">${markup}</div>
                             <div class="popup-controls"><div class="menu_button popup-button popup-button-ok">닫기</div></div>
                         </div></dialog><script>document.querySelector('dialog').showModal()</script></html>` });
                     } else if (path === '/extension.css') {
                         await route.fulfill({ contentType: 'text/css', body: css });
+                    } else if (path === '/assets/PretendardVariable.woff2') {
+                        await route.fulfill({ path: fileURLToPath(new URL('assets/PretendardVariable.woff2', root)) });
                     } else if (/^\/(?:css\/|webfonts\/|lib\/|style\.css$)[a-zA-Z0-9/_.-]*$/.test(path) && !path.includes('..')) {
                         await route.fulfill({ path: fileURLToPath(new URL(path.slice(1), hostPublic)) }).catch(() => route.abort());
                     } else {
@@ -340,7 +355,10 @@ try {
                     document.querySelector('#stsm-range-end').value = '127';
                     document.activeElement.blur();
                 });
-                await hostPage.evaluate(() => document.fonts.ready);
+                assert.equal(await hostPage.evaluate(async () => {
+                    const faces = await document.fonts.load('600 14px "Pretendard Variable"', '요약');
+                    return faces.some(face => face.status === 'loaded');
+                }), true, 'the bundled Korean font is rendered');
                 const inspectButton = () => hostPage.locator('#stsm-summarize').evaluate(el => {
                     const s = getComputedStyle(el);
                     return [s.color, s.backgroundColor];
@@ -355,20 +373,31 @@ try {
                     const status = el.querySelector('.stsm-extension-status').getBoundingClientRect();
                     return title.right <= status.left && title.bottom > status.top;
                 }), true);
-                await hostPage.screenshot({ path: fileURLToPath(new URL(`refresh-st-host-${width}.png`, output)) });
+                await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-summary-${width}.png`, output)), animations: 'disabled' });
                 const footerGap = await hostPage.locator('dialog').evaluate(el => {
                     const footer = el.querySelector('.popup-controls').getBoundingClientRect();
                     return el.getBoundingClientRect().bottom - footer.bottom;
                 });
                 assert.ok(footerGap <= 3, `footer sits against the popup edge (gap: ${footerGap}px)`);
-                await hostPage.evaluate(() => {
-                    document.querySelector('#stsm-panel-summary').hidden = true;
-                    document.querySelector('#stsm-panel-settings').hidden = false;
-                });
+                for (const view of ['records', 'memory', 'connection', 'settings']) {
+                    await hostPage.evaluate(view => {
+                        for (const panel of document.querySelectorAll('.stsm-panel')) panel.hidden = panel.id !== `stsm-panel-${view}`;
+                        for (const tab of document.querySelectorAll('.stsm-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === view));
+                    }, view);
+                    assert.equal(await hostPage.locator(`#stsm-panel-${view}`).evaluate(el => el.scrollWidth <= el.clientWidth + 2), true, `${view} fits the popup`);
+                    await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-${view}-${width}.png`, output)), animations: 'disabled' });
+                }
                 assert.equal(await hostPage.locator('#stsm-panel-settings').evaluate(el => {
                     el.scrollTop = el.scrollHeight;
                     return el.scrollTop > 0 && el.getBoundingClientRect().bottom <= innerHeight;
                 }), true, 'long settings remain scrollable inside the popup');
+                await hostPage.evaluate(() => {
+                    document.documentElement.dataset.stsmTheme = 'dark';
+                    document.querySelector('#stsm-panel-settings').hidden = true;
+                    document.querySelector('#stsm-panel-summary').hidden = false;
+                    for (const tab of document.querySelectorAll('.stsm-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === 'summary'));
+                });
+                await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-dark-${width}.png`, output)), animations: 'disabled' });
             } finally { await hostPage.close(); }
         }
         assert.equal(await main.locator('.stsm-summary-config-body').isVisible(), false);

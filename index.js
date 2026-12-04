@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE } from '../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE } from './ui/extension-popup.js';
 import { copyText } from '../../../../scripts/utils.js';
 import { bindConnectionSettings, renderConnectionSettings } from './connection/connection-settings-view.js';
 import { bindCoverageMap } from './records/coverage-map-view.js';

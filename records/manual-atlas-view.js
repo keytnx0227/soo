@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from '../ui/extension-popup.js';
 import { createId, escapeHtml } from '../core/utils.js';
 import { getSettings } from '../core/settings.js';
 import { getAtlasProjection } from '../memory/atlas-projection-service.js';

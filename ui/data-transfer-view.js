@@ -1,4 +1,4 @@
-import { Popup } from '../../../../../scripts/popup.js';
+import { Popup } from './extension-popup.js';
 import { beginOperation, endOperation, getExtensionState } from '../core/extension-state.js';
 import {
     downloadGlobalSettingsBackup,

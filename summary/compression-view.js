@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
 import { beginOperation, endOperation, updateOperation } from '../core/extension-state.js';
 import { getSettings, setCompressionGroupSize } from '../core/settings.js';
 import { escapeHtml } from '../core/utils.js';

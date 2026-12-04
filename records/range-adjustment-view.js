@@ -1,4 +1,4 @@
-import { Popup, POPUP_RESULT, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_RESULT, POPUP_TYPE } from '../ui/extension-popup.js';
 import { createRangeShiftProposal, formatRange } from './range-adjustment.js';
 import { addExtensionErrorLog } from '../diagnostics/summary-error-state.js';
 import { getSummaryRecordIndex, updateSummaryRecordRanges } from '../summary/summary-store.js';

@@ -1,4 +1,4 @@
-import { Popup, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
 import { createSummaryChunks } from '../summary/chunking.js';
 import { buildSummaryPrompt } from './prompt-builder.js';
 import { buildCompressionPrompt } from './prompt-builder.js';
