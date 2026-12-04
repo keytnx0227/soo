@@ -5685,7 +5685,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 #stsm-root .stsm-summary-status {
     --stsm-coverage-ink: var(--stsm-text);
     --stsm-coverage-muted: var(--stsm-muted);
-    --stsm-coverage-line: var(--stsm-line);
+    --stsm-coverage-line: var(--stsm-theme-progress-track, var(--stsm-line));
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 11px;
@@ -5948,20 +5948,20 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     border-width: 1px;
 }
 
-/* Lospec Golden 6: lospec.com/palette-list/golden-6 */
+/* Color Hunt Popular: colorhunt.co/palette/00105b6061b6c9b5e0fcf9ec */
 :root {
-    --stsm-theme-bg: #fafee7;
-    --stsm-theme-surface: #fafee7;
-    --stsm-theme-raised: #f2f09d;
-    --stsm-theme-text: #2c2321;
-    --stsm-theme-muted: #674936;
-    --stsm-theme-line: #dbc064;
-    --stsm-theme-control-line: #ad8041;
-    --stsm-theme-accent: #674936;
-    --stsm-theme-fill: #dbc064;
-    --stsm-theme-on-fill: #2c2321;
-    --stsm-theme-soft: #f2f09d;
-    --stsm-theme-hover: #f2f09d;
+    --stsm-theme-bg: #fcf9ec;
+    --stsm-theme-surface: #fcf9ec;
+    --stsm-theme-raised: #c9b5e0;
+    --stsm-theme-text: #00105b;
+    --stsm-theme-muted: #00105b;
+    --stsm-theme-line: #c9b5e0;
+    --stsm-theme-control-line: #6061b6;
+    --stsm-theme-accent: #00105b;
+    --stsm-theme-fill: #6061b6;
+    --stsm-theme-on-fill: #fcf9ec;
+    --stsm-theme-soft: #c9b5e0;
+    --stsm-theme-hover: #00105b;
 }
 :root:not([data-stsm-theme]), :root:is([data-stsm-theme="light"], [data-stsm-theme="rose"]) {
     --stsm-theme-field-edge: var(--stsm-theme-line);
@@ -5978,78 +5978,82 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     --stsm-theme-muted: #586273;
     --stsm-theme-line: #dce1e8;
     --stsm-theme-control-line: #8591a4;
-    --stsm-theme-accent: #202531;
+    --stsm-theme-accent: #9dc57e;
     --stsm-theme-fill: #9dc57e;
-    --stsm-theme-on-fill: #202531;
-    --stsm-theme-soft: #9dc57e;
+    --stsm-theme-on-fill: #ffffff;
+    --stsm-theme-soft: color-mix(in srgb, #9dc57e 16%, #fdfdfe);
     --stsm-theme-progress: #9dc57e;
-    --stsm-theme-hover: #edf0f4;
+    --stsm-theme-hover: color-mix(in srgb, #9dc57e 88%, #202531);
     --stsm-theme-subtle-button: #ffffff;
     --stsm-theme-field: color-mix(in srgb, #fdfdfe 66%, #edf0f4);
     --stsm-theme-off-track: #c4ccd8;
 }
-/* Lospec Dno't Froget: lospec.com/palette-list/dnot-froget */
+/* Color Hunt Popular: colorhunt.co/palette/fff8ea9e7676815b5b594545 */
 :root[data-stsm-theme="rose"] {
-    --stsm-theme-bg: #f8e9e5;
-    --stsm-theme-surface: #f8e9e5;
-    --stsm-theme-raised: #f8e9e5;
-    --stsm-theme-text: #253657;
-    --stsm-theme-muted: #6f4367;
-    --stsm-theme-line: #a69aca;
-    --stsm-theme-control-line: #a69aca;
-    --stsm-theme-accent: #6f4367;
-    --stsm-theme-fill: #f5a1a1;
-    --stsm-theme-on-fill: #253657;
-    --stsm-theme-soft: #a69aca;
-    --stsm-theme-progress: #e76d8a;
-    --stsm-theme-hover: #f8e9e5;
-    --stsm-theme-tab-active: #f5a1a1;
+    --stsm-theme-bg: #fff8ea;
+    --stsm-theme-surface: #fff8ea;
+    --stsm-theme-raised: #fff8ea;
+    --stsm-theme-text: #594545;
+    --stsm-theme-muted: #815b5b;
+    --stsm-theme-line: #9e7676;
+    --stsm-theme-control-line: #815b5b;
+    --stsm-theme-accent: #815b5b;
+    --stsm-theme-fill: #815b5b;
+    --stsm-theme-on-fill: #fff8ea;
+    --stsm-theme-soft: #fff8ea;
+    --stsm-theme-progress: #594545;
+    --stsm-theme-hover: #594545;
+    --stsm-theme-tab-active: #815b5b;
+    --stsm-theme-tab-ink: #fff8ea;
 }
-/* Lospec BLUE GLASS: lospec.com/palette-list/blue-glass */
+/* Color Hunt Popular: colorhunt.co/palette/f9f7f7dbe2ef3f72af112d4e */
 :root[data-stsm-theme="blue"] {
-    --stsm-theme-bg: #a4c2cd;
-    --stsm-theme-surface: #cbdbfc;
-    --stsm-theme-raised: #a4c2cd;
-    --stsm-theme-text: #222034;
-    --stsm-theme-muted: #394c62;
-    --stsm-theme-line: #626d83;
-    --stsm-theme-control-line: #6882b6;
-    --stsm-theme-accent: #394c62;
-    --stsm-theme-fill: #6882b6;
-    --stsm-theme-on-fill: #0c0a1b;
-    --stsm-theme-soft: #83aa9c;
-    --stsm-theme-hover: #a4c2cd;
+    --stsm-theme-bg: #dbe2ef;
+    --stsm-theme-surface: #f9f7f7;
+    --stsm-theme-raised: #dbe2ef;
+    --stsm-theme-text: #112d4e;
+    --stsm-theme-muted: #112d4e;
+    --stsm-theme-line: #dbe2ef;
+    --stsm-theme-control-line: #3f72af;
+    --stsm-theme-accent: #112d4e;
+    --stsm-theme-fill: #3f72af;
+    --stsm-theme-on-fill: #f9f7f7;
+    --stsm-theme-soft: #dbe2ef;
+    --stsm-theme-progress-track: #f9f7f7;
+    --stsm-theme-hover: #112d4e;
 }
 :root:is([data-stsm-theme="dark"], [data-stsm-theme="iris"]) { --stsm-theme-scheme: dark; }
-/* Lospec IcyWitch: lospec.com/palette-list/icywitch */
+/* Color Hunt Popular: colorhunt.co/palette/131b2b2f4a635b91a3cfeae0 */
 :root[data-stsm-theme="dark"] {
-    --stsm-theme-bg: #313638;
-    --stsm-theme-surface: #32535f;
-    --stsm-theme-raised: #32535f;
-    --stsm-theme-text: #ecf3b0;
-    --stsm-theme-muted: #ecf3b0;
-    --stsm-theme-line: #0a777a;
-    --stsm-theme-control-line: #4aa881;
-    --stsm-theme-accent: #73efe8;
-    --stsm-theme-fill: #73efe8;
-    --stsm-theme-on-fill: #313638;
-    --stsm-theme-soft: #32535f;
-    --stsm-theme-hover: #ecf3b0;
+    --stsm-theme-bg: #131b2b;
+    --stsm-theme-surface: #2f4a63;
+    --stsm-theme-raised: #2f4a63;
+    --stsm-theme-text: #cfeae0;
+    --stsm-theme-muted: #cfeae0;
+    --stsm-theme-line: #5b91a3;
+    --stsm-theme-control-line: #5b91a3;
+    --stsm-theme-accent: #cfeae0;
+    --stsm-theme-fill: #5b91a3;
+    --stsm-theme-on-fill: #131b2b;
+    --stsm-theme-soft: #2f4a63;
+    --stsm-theme-hover: #cfeae0;
 }
-/* Lospec pud: lospec.com/palette-list/pud */
+/* Color Hunt Popular: colorhunt.co/palette/2c36393f4e4fa27b5cdcd7c9 */
 :root[data-stsm-theme="iris"] {
-    --stsm-theme-bg: #2b0b27;
-    --stsm-theme-surface: #5b4358;
-    --stsm-theme-raised: #592656;
-    --stsm-theme-text: #c9c6b7;
-    --stsm-theme-muted: #c9c6b7;
-    --stsm-theme-line: #894a4a;
-    --stsm-theme-control-line: #a48474;
-    --stsm-theme-accent: #c9c6b7;
-    --stsm-theme-fill: #a4a478;
-    --stsm-theme-on-fill: #2b0b27;
-    --stsm-theme-soft: #592656;
-    --stsm-theme-hover: #c6b08f;
+    --stsm-theme-bg: #2c3639;
+    --stsm-theme-surface: #3f4e4f;
+    --stsm-theme-raised: #3f4e4f;
+    --stsm-theme-text: #dcd7c9;
+    --stsm-theme-muted: #dcd7c9;
+    --stsm-theme-line: #a27b5c;
+    --stsm-theme-control-line: #a27b5c;
+    --stsm-theme-accent: #dcd7c9;
+    --stsm-theme-fill: #dcd7c9;
+    --stsm-theme-on-fill: #2c3639;
+    --stsm-theme-soft: #3f4e4f;
+    --stsm-theme-hover: #dcd7c9;
+    --stsm-theme-progress: #a27b5c;
+    --stsm-theme-progress-track: #3f4e4f;
 }
 
 .stsm-appearance {
@@ -6396,7 +6400,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 #stsm-root .stsm-record-memory-tab[aria-selected="true"],
 :is(#stsm-root, .stsm-dialog-shell) .stsm-records-fullscreen .stsm-record-memory-tab[aria-selected="true"] {
     --stsm-control-bg: var(--stsm-theme-tab-active, var(--stsm-surface));
-    --stsm-control-ink: var(--stsm-text);
+    --stsm-control-ink: var(--stsm-theme-tab-ink, var(--stsm-text));
     --stsm-control-shadow: 0 1px 2px rgb(17 24 39 / 10%);
 }
 #stsm-root .stsm-record-memory-tab[aria-selected="false"],

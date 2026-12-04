@@ -30,11 +30,11 @@ for (const name of [
 const css = await readFile(new URL('style.css', root), 'utf8');
 const output = new URL('personal-notes/manual-record-ui/', root);
 const sourcePalettes = {
-    light: ['fafee7', 'f2f09d', 'dbc064', 'ad8041', '674936', '2c2321'],
-    rose: ['253657', '6f4367', 'e76d8a', 'f5a1a1', 'f8e9e5', 'a69aca'],
-    blue: ['0c0a1b', '222034', '394c62', '626d83', '6882b6', '83aa9c', 'a4c2cd', 'cbdbfc'],
-    dark: ['313638', '32535f', '0a777a', '4aa881', '73efe8', 'ecf3b0'],
-    iris: ['2b0b27', '592656', '5b4358', '894a4a', 'a48474', 'a4a478', 'c6b08f', 'c9c6b7'],
+    light: ['00105b', '6061b6', 'c9b5e0', 'fcf9ec'],
+    rose: ['fff8ea', '9e7676', '815b5b', '594545'],
+    blue: ['f9f7f7', 'dbe2ef', '3f72af', '112d4e'],
+    dark: ['131b2b', '2f4a63', '5b91a3', 'cfeae0'],
+    iris: ['2c3639', '3f4e4f', 'a27b5c', 'dcd7c9'],
 };
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: 'msedge' });
@@ -615,7 +615,7 @@ try {
                     const icon = el.querySelector('i');
                     const style = getComputedStyle(el);
                     return icon.getAttribute('aria-hidden') === 'true' && getComputedStyle(icon, '::before').content !== 'none'
-                        && style.backgroundColor === 'rgb(250, 254, 231)' && style.borderTopColor !== 'rgba(0, 0, 0, 0)';
+                        && style.backgroundColor === 'rgb(252, 249, 236)' && style.borderTopColor !== 'rgba(0, 0, 0, 0)';
                 }), true);
                 await checkCompactActions(afterLast, { max: 28 });
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-host-theme-${width}.png`, output)), animations: 'disabled' });
@@ -723,6 +723,8 @@ try {
                     assert.equal(colors.scheme, ['dark', 'iris'].includes(theme) ? 'dark' : 'light');
                     if (theme === 'sage') {
                         assert.equal(colors.fill, 'rgb(157, 197, 126)', 'light green keeps the exact requested fill');
+                        assert.equal(colors.pairs[0][0], 'rgb(255, 255, 255)', 'keeps the original white action text');
+                        assert.equal(colors.pairs[3][0], 'rgb(157, 197, 126)', 'replaces the original blue emphasis');
                         assert.equal(colors.subtleButton, 'rgb(255, 255, 255)');
                         assert.deepEqual(colors.neutral, ['rgb(253, 253, 254)', 'rgb(245, 246, 248)', 'rgb(32, 37, 49)']);
                     } else {
@@ -736,7 +738,8 @@ try {
                         });
                         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
                     };
-                    for (const pair of colors.pairs) {
+                    // The requested exact white-on-green and green emphasis are exceptions.
+                    for (const pair of theme === 'sage' ? colors.pairs.slice(1, 3) : colors.pairs) {
                         const [low, high] = pair.map(luminance).sort((a, b) => a - b);
                         assert.ok((high + 0.05) / (low + 0.05) >= 4.5, `${theme} contrast: ${pair.join(' / ')}`);
                     }
