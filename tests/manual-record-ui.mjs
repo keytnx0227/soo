@@ -683,6 +683,13 @@ try {
                 await hostPage.evaluate(() => document.activeElement.blur());
                 const afterLast = hostPage.getByRole('button', { name: '최근 요약 다음', exact: true });
                 assert.equal(await hostPage.getByRole('heading', { name: '새 요약', exact: true }).count(), 0);
+                const checkMetricDividers = () => hostPage.locator('.stsm-summary-status-item').evaluateAll(items =>
+                    items.map(el => {
+                        const line = getComputedStyle(el, '::before');
+                        return [line.content, line.height, el.scrollWidth <= el.clientWidth + 1];
+                    }));
+                const metricDividers = [['none', 'auto', true], ['""', '24px', true], ['""', '24px', true]];
+                assert.deepEqual(await checkMetricDividers(), metricDividers);
                 assert.equal(await hostPage.locator('.stsm-summary-workspace').evaluate(el => {
                     const status = el.querySelector('.stsm-summary-status');
                     const toolbar = el.querySelector('.stsm-summary-toolbar');
@@ -700,6 +707,7 @@ try {
                 if (width === 360) {
                     const originalViewport = hostPage.viewportSize();
                     await hostPage.setViewportSize({ width: 320, height: originalViewport.height });
+                    assert.deepEqual(await checkMetricDividers(), metricDividers);
                     await checkCompactActions(hostPage.locator('.stsm-range-column .menu_button'), { max: 28, sameRow: true });
                     await hostPage.setViewportSize(originalViewport);
                 }
