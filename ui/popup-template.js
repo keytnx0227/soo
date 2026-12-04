@@ -384,10 +384,15 @@ export function buildPopup() {
                         <option value="sage">연두</option>
                         <option value="rose">말린 장미</option>
                         <option value="blue">페일 블루</option>
+                        <option value="rose-mist">로즈 미스트</option>
+                        <option value="linen">린넨</option>
+                        <option value="blue-candy">블루 캔디</option>
                     </optgroup>
                     <optgroup label="다크">
                         <option value="dark">딥 틸 (기본)</option>
                         <option value="iris">웜 차콜</option>
+                        <option value="night-pop">나이트 팝</option>
+                        <option value="graphite">그래파이트</option>
                     </optgroup>
                 </select>
             </label>

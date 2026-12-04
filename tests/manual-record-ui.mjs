@@ -35,7 +35,13 @@ const sourcePalettes = {
     blue: ['f9f7f7', 'dbe2ef', '3f72af', '112d4e'],
     dark: ['131b2b', '2f4a63', '5b91a3', 'cfeae0'],
     iris: ['2c3639', '3f4e4f', 'a27b5c', 'dcd7c9'],
+    'rose-mist': ['fbefef', 'ffe2e2', 'f5cbcb', 'c5b3d3'],
+    linen: ['ebe2cc', 'ded6c1', 'cfc6b1', 'b7b09e'],
+    'blue-candy': ['3a86ff', 'bdb2ff', 'ffd6e0', 'fff4f4'],
 };
+const lightPalettesWithNeutralInk = ['rose-mist', 'linen', 'blue-candy'];
+const darkThemes = ['dark', 'iris', 'night-pop', 'graphite'];
+const themes = ['light', 'sage', 'rose', 'blue', ...lightPalettesWithNeutralInk, ...darkThemes];
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: 'msedge' });
 async function checkCompactActions(controls, { min = 28, max = 34, maxWidth = Infinity, sameRow = false } = {}) {
@@ -698,7 +704,7 @@ try {
                 });
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-dark-${width}.png`, output)), animations: 'disabled' });
                 assert.notEqual(await afterLast.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)');
-                for (const theme of ['light', 'sage', 'rose', 'blue', 'dark', 'iris']) {
+                for (const theme of themes) {
                     await hostPage.evaluate(theme => { document.documentElement.dataset.stsmTheme = theme; }, theme);
                     const colors = await hostPage.locator('#stsm-root').evaluate(el => {
                         const styles = selector => getComputedStyle(el.querySelector(selector));
@@ -709,7 +715,9 @@ try {
                             scheme: surface.colorScheme, fill: button.backgroundColor,
                             neutral: [surface.backgroundColor, progress.backgroundColor, surface.color],
                             subtleButton: styles('#stsm-range-after-last').backgroundColor,
-                            palette: [...surface].filter(key => key.startsWith('--stsm-theme-'))
+                            border: styles('#stsm-range-after-last').borderTopColor,
+                            leaf: surface.getPropertyValue('--stsm-theme-progress').trim(),
+                            palette: [...surface].filter(key => key.startsWith('--stsm-theme-') && key !== '--stsm-theme-border')
                                 .map(key => surface.getPropertyValue(key).trim()).filter(value => /^#[\da-f]{6}$/.test(value))
                                 .map(value => value.slice(1)),
                             pairs: [
@@ -720,29 +728,37 @@ try {
                             ],
                         };
                     });
-                    assert.equal(colors.scheme, ['dark', 'iris'].includes(theme) ? 'dark' : 'light');
+                    assert.equal(colors.scheme, darkThemes.includes(theme) ? 'dark' : 'light');
                     if (theme === 'sage') {
-                        assert.equal(colors.fill, 'rgb(157, 197, 126)', 'light green keeps the exact requested fill');
+                        assert.equal(colors.leaf, '#9dc57e', 'progress keeps the original leaf color');
                         assert.equal(colors.pairs[0][0], 'rgb(255, 255, 255)', 'keeps the original white action text');
-                        assert.equal(colors.pairs[3][0], 'rgb(157, 197, 126)', 'replaces the original blue emphasis');
+                        assert.equal(colors.pairs[3][0], 'rgb(77, 113, 62)', 'numbers use a higher-contrast leaf accent');
                         assert.equal(colors.subtleButton, 'rgb(255, 255, 255)');
                         assert.deepEqual(colors.neutral, ['rgb(253, 253, 254)', 'rgb(245, 246, 248)', 'rgb(32, 37, 49)']);
-                    } else {
-                        assert.deepEqual([...new Set(colors.palette)].sort(), sourcePalettes[theme].toSorted(), theme);
+                    } else if (sourcePalettes[theme]) {
+                        const expected = lightPalettesWithNeutralInk.includes(theme)
+                            ? [...sourcePalettes[theme], '202124', '4e5158'] : sourcePalettes[theme];
+                        assert.deepEqual([...new Set(colors.palette)].sort(), expected.toSorted(), theme);
                     }
+                    const rgbChannels = color => {
+                        assert.match(color, /^(?:rgb\(|color\(srgb )/);
+                        return color.match(/[\d.]+/g).slice(0, 3).map(Number)
+                            .map(value => color.startsWith('rgb(') ? value / 255 : value);
+                    };
                     const luminance = rgb => {
-                        assert.match(rgb, /^rgb\(/);
-                        const [r, g, b] = rgb.match(/\d+/g).map(part => {
-                            const value = Number(part) / 255;
+                        const [r, g, b] = rgbChannels(rgb).map(value => {
                             return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
                         });
                         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
                     };
-                    // The requested exact white-on-green and green emphasis are exceptions.
-                    for (const pair of theme === 'sage' ? colors.pairs.slice(1, 3) : colors.pairs) {
+                    for (const pair of colors.pairs) {
                         const [low, high] = pair.map(luminance).sort((a, b) => a - b);
                         assert.ok((high + 0.05) / (low + 0.05) >= 4.5, `${theme} contrast: ${pair.join(' / ')}`);
                     }
+                    const edge = rgbChannels(colors.border);
+                    const base = rgbChannels(colors.subtleButton);
+                    assert.ok(edge.every((value, index) => Math.abs(value - base[index]) <= 0.14),
+                        `${theme} subtle border: ${colors.border} / ${colors.subtleButton}`);
                     await hostPage.screenshot({ path: fileURLToPath(new URL(`theme-${theme}-${width}.png`, output)), animations: 'disabled' });
                 }
                 await hostPage.evaluate(() => {
@@ -826,7 +842,7 @@ try {
         await contents.getByRole('button', { name: '압축 요약 레코드 내용 형식', exact: true }).click();
         await page.screenshot({ path: fileURLToPath(new URL(`template-polish-${width}.png`, output)), fullPage: true });
         const palettes = new Set([lightColors[3]]);
-        for (const theme of ['sage', 'rose', 'blue', 'dark', 'iris']) {
+        for (const theme of themes.slice(1)) {
             await main.getByLabel('화면 테마').selectOption(theme);
             const colors = await themeColors();
             assert.equal(colors[1], colors[2]);
@@ -835,7 +851,8 @@ try {
                 await page.screenshot({ path: fileURLToPath(new URL(`refresh-iris-${width}.png`, output)), fullPage: true });
             }
         }
-        assert.equal(palettes.size, 6);
+        assert.equal(palettes.size, themes.length);
+        await main.getByLabel('화면 테마').selectOption('iris');
         await page.locator('.test-popup:not([hidden]) .test-cancel').click();
         await page.evaluate(() => window.mountThemePreview());
         assert.equal(await main.getByLabel('화면 테마').inputValue(), 'iris');
