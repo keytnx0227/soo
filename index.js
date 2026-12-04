@@ -171,7 +171,6 @@ async function openSummarizerPopup() {
 
     popup = new Popup(root, POPUP_TYPE.TEXT, '', {
         wide: true,
-        large: true,
         okButton: '닫기',
     });
 
@@ -813,7 +812,7 @@ async function runSummarization(root) {
             onProgress: ({ current, total, chunk }) => {
                 summaryLabel = `#${chunk.startId} ~ #${chunk.endId} 요약 중`;
                 renderProgress();
-                root.querySelector('#stsm-summarize').textContent = `요약 중 ${current}/${total}`;
+                root.querySelector('#stsm-summarize span').textContent = `요약 중 ${current}/${total}`;
             },
             onRecord: record => {
                 if (!abortController.signal.aborted && isExtensionEnabled() && getSettings().translation.autoTranslate) {
@@ -915,7 +914,7 @@ function setSummarizing(root, value) {
             delete element.dataset.stsmWasDisabled;
         }
     });
-    root.querySelector('#stsm-summarize').textContent = value ? '요약 중...' : '요약하기';
+    root.querySelector('#stsm-summarize span').textContent = value ? '요약 중...' : '요약하기';
 }
 
 function setActiveTab(root, tabName) {

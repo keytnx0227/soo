@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const moduleName = process.argv.find(value => value.startsWith('--playwright-module='))?.split('=').slice(1).join('=') || 'playwright';
 const { chromium } = await import(moduleName);
 const root = new URL('../', import.meta.url);
+const hostPublic = process.argv.includes('--with-st-host') ? new URL('../../../../../public/', import.meta.url) : null;
 const sources = {};
 for (const name of [
     'core/utils.js', 'summary/record-placement.js', 'summary/summary-record-template.js',
@@ -299,7 +300,8 @@ try {
         const main = page.locator('#stsm-root');
         const themeColors = () => main.evaluate(element => {
             const styles = getComputedStyle(element);
-            return [styles.color, styles.backgroundColor, getComputedStyle(element.closest('dialog')).backgroundColor];
+            const action = getComputedStyle(element.querySelector('#stsm-summarize'));
+            return [styles.color, styles.backgroundColor, getComputedStyle(element.closest('dialog')).backgroundColor, action.backgroundColor];
         });
         const lightColors = await themeColors();
         assert.equal(lightColors[1], lightColors[2]);
@@ -308,6 +310,67 @@ try {
         await hostTheme.evaluate(el => el.remove());
         assert.equal(await main.locator('.stsm-tabs').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
         assert.equal(await main.locator('.stsm-summary-workspace').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+        if (hostPublic) {
+            const hostPage = await browser.newPage({ viewport: { width: width === 360 ? 357 : width, height: 795 } });
+            try {
+                const markup = await main.evaluate(el => el.outerHTML);
+                await hostPage.route('http://host.stsm.test/**', async route => {
+                    const path = new URL(route.request().url()).pathname;
+                    if (path === '/') {
+                        await route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="ko"><meta charset="utf-8">
+                        <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/css/popup.css">
+                        <link rel="stylesheet" href="/css/fontawesome.min.css"><link rel="stylesheet" href="/css/solid.min.css">
+                        <link rel="stylesheet" href="/extension.css">
+                        <dialog class="popup wide_dialogue_popup"><div class="popup-body">
+                            <div class="popup-content">${markup}</div>
+                            <div class="popup-controls"><div class="menu_button popup-button popup-button-ok">닫기</div></div>
+                        </div></dialog><script>document.querySelector('dialog').showModal()</script></html>` });
+                    } else if (path === '/extension.css') {
+                        await route.fulfill({ contentType: 'text/css', body: css });
+                    } else if (/^\/(?:css\/|webfonts\/|lib\/|style\.css$)[a-zA-Z0-9/_.-]*$/.test(path) && !path.includes('..')) {
+                        await route.fulfill({ path: fileURLToPath(new URL(path.slice(1), hostPublic)) }).catch(() => route.abort());
+                    } else {
+                        await route.abort();
+                    }
+                });
+                await hostPage.goto('http://host.stsm.test/');
+                await hostPage.evaluate(() => {
+                    document.querySelector('#stsm-extension-enabled').checked = true;
+                    document.querySelector('#stsm-range-start').value = '96';
+                    document.querySelector('#stsm-range-end').value = '127';
+                    document.activeElement.blur();
+                });
+                await hostPage.evaluate(() => document.fonts.ready);
+                const inspectButton = () => hostPage.locator('#stsm-summarize').evaluate(el => {
+                    const s = getComputedStyle(el);
+                    return [s.color, s.backgroundColor];
+                });
+                const buttonColors = await inspectButton();
+                assert.notEqual(buttonColors[0], buttonColors[1]);
+                const hostileTheme = await hostPage.addStyleTag({ content: '.menu_button { background: white !important; color: black !important; }' });
+                assert.deepEqual(await inspectButton(), buttonColors, 'primary action owns its styles');
+                await hostileTheme.evaluate(el => el.remove());
+                assert.equal(await hostPage.locator('.stsm-app-header').evaluate(el => {
+                    const title = el.querySelector('h2').getBoundingClientRect();
+                    const status = el.querySelector('.stsm-extension-status').getBoundingClientRect();
+                    return title.right <= status.left && title.bottom > status.top;
+                }), true);
+                await hostPage.screenshot({ path: fileURLToPath(new URL(`refresh-st-host-${width}.png`, output)) });
+                const footerGap = await hostPage.locator('dialog').evaluate(el => {
+                    const footer = el.querySelector('.popup-controls').getBoundingClientRect();
+                    return el.getBoundingClientRect().bottom - footer.bottom;
+                });
+                assert.ok(footerGap <= 3, `footer sits against the popup edge (gap: ${footerGap}px)`);
+                await hostPage.evaluate(() => {
+                    document.querySelector('#stsm-panel-summary').hidden = true;
+                    document.querySelector('#stsm-panel-settings').hidden = false;
+                });
+                assert.equal(await hostPage.locator('#stsm-panel-settings').evaluate(el => {
+                    el.scrollTop = el.scrollHeight;
+                    return el.scrollTop > 0 && el.getBoundingClientRect().bottom <= innerHeight;
+                }), true, 'long settings remain scrollable inside the popup');
+            } finally { await hostPage.close(); }
+        }
         assert.equal(await main.locator('.stsm-summary-config-body').isVisible(), false);
         await page.screenshot({ path: fileURLToPath(new URL(`refresh-light-${width}.png`, output)), fullPage: true });
         await main.locator('.stsm-summary-config > summary').click();
@@ -317,12 +380,12 @@ try {
         assert.equal(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
         await page.screenshot({ path: fileURLToPath(new URL(`refresh-records-${width}.png`, output)), fullPage: true });
         await main.getByRole('tab', { name: '요약 설정' }).click();
-        const palettes = new Set([lightColors[1]]);
+        const palettes = new Set([lightColors[3]]);
         for (const theme of ['sage', 'rose', 'blue', 'dark', 'iris']) {
             await main.getByLabel('화면 테마').selectOption(theme);
             const colors = await themeColors();
             assert.equal(colors[1], colors[2]);
-            palettes.add(colors[1]);
+            palettes.add(colors[3]);
             if (theme === 'iris') {
                 await page.screenshot({ path: fileURLToPath(new URL(`refresh-iris-${width}.png`, output)), fullPage: true });
             }

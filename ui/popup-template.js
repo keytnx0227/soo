@@ -17,7 +17,7 @@ export function buildPopup() {
             </div>
             <div class="stsm-extension-status-actions">
                 <div class="stsm-error-popover-wrap">
-                    <button id="stsm-error-toggle" class="menu_button menu_button_icon interactable" type="button" title="확장 오류 로그" aria-label="확장 오류 로그" aria-expanded="false">
+                    <button id="stsm-error-toggle" class="stsm-icon-control" type="button" title="확장 오류 로그" aria-label="확장 오류 로그" aria-expanded="false">
                         <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                     </button>
                     <div id="stsm-error-popover" class="stsm-error-popover" hidden>
@@ -30,7 +30,7 @@ export function buildPopup() {
                     </div>
                 </div>
                 <label class="stsm-switch" title="요약 확장 켜기/끄기">
-                    <input id="stsm-extension-enabled" type="checkbox" />
+                    <input id="stsm-extension-enabled" type="checkbox" aria-label="요약 확장 켜기/끄기" />
                     <span></span>
                 </label>
             </div>
@@ -72,8 +72,8 @@ export function buildPopup() {
                 <div class="stsm-generation-options">
                     <label title="최근 요약 5개는 체크 여부와 관계없이 채팅별로 자동 보관됩니다."><input id="stsm-generation-chat" type="checkbox" /> 생성 후 대화 열기</label>
                     <div class="stsm-summary-execution-actions">
-                            <button id="stsm-summarize" class="menu_button interactable" type="button">요약하기</button>
-                            <button id="stsm-cancel-summary" class="menu_button interactable" type="button" hidden>
+                            <button id="stsm-summarize" class="stsm-run-button" type="button"><span>요약하기</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                            <button id="stsm-cancel-summary" class="stsm-run-button" type="button" hidden>
                                 <i class="fa-solid fa-stop" aria-hidden="true"></i>
                                 <span>중단</span>
                             </button>
@@ -83,7 +83,7 @@ export function buildPopup() {
             <section class="stsm-summary-status" aria-label="요약 현황">
                 <div class="stsm-summary-status-title">
                     <h3>요약 현황</h3>
-                    <button id="stsm-open-coverage-map" class="menu_button interactable" type="button" title="채팅방 요약 현황 보기">
+                    <button id="stsm-open-coverage-map" class="stsm-inline-action" type="button" title="채팅방 요약 현황 보기">
                         <span>현황 보기</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
                     </button>
                 </div>
@@ -93,7 +93,7 @@ export function buildPopup() {
                     <div class="stsm-summary-status-item"><dt>마지막 요약 ID</dt><dd id="stsm-status-last-id">-</dd></div>
                 </dl>
                 <progress id="stsm-summary-coverage" aria-label="요약된 메시지 비율" max="1" value="0"></progress>
-                <button id="stsm-generation-resume" class="menu_button" type="button" title="자동 보관된 최근 5개 요약과 직접 저장한 대화"><i class="fa-solid fa-comments" aria-hidden="true"></i> 대화 이어가기</button>
+                <button id="stsm-generation-resume" class="stsm-inline-action" type="button" title="자동 보관된 최근 5개 요약과 직접 저장한 대화"><i class="fa-solid fa-comments" aria-hidden="true"></i> 대화 이어가기</button>
             </section>
             </div>
             <details class="stsm-summary-config">
