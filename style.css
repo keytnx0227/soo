@@ -5737,7 +5737,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 #stsm-root .stsm-summary-status-item + .stsm-summary-status-item::before {
     content: "";
     position: absolute;
-    inset-block: var(--stsm-metric-padding-block);
+    inset-block: calc(var(--stsm-metric-padding-block) + 0.5px);
     inset-inline-start: calc(var(--stsm-metric-gap) / -2);
     width: 1px;
     background: color-mix(in srgb, var(--stsm-bg) 75%, var(--stsm-text));
