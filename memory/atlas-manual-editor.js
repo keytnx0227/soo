@@ -1,4 +1,5 @@
 import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
+import { isLegacyAppearance } from '../ui/appearance.js';
 import { escapeHtml } from '../core/utils.js';
 import { addExtensionErrorLog } from '../diagnostics/summary-error-state.js';
 import {
@@ -99,11 +100,13 @@ export async function showManualAtlasEntryEditor(category, entityId = null, { dr
 
     const form = document.createElement('div');
     form.className = 'stsm-atlas-editor stsm-manual-atlas-editor';
+    const legacy = isLegacyAppearance();
+    const title = `${config.label} ${update ? '업데이트' : `직접 ${current ? '수정' : '추가'}`}`;
     form.innerHTML = `
-        <header class="stsm-atlas-editor-header">
+        ${legacy ? `<div class="stsm-section-title">${title}</div>` : `<header class="stsm-atlas-editor-header">
             <i class="fa-solid fa-book-open" aria-hidden="true"></i>
-            <h3>${config.label} ${update ? '업데이트' : `직접 ${current ? '수정' : '추가'}`}</h3>
-        </header>
+            <h3>${title}</h3>
+        </header>`}
         <label class="stsm-manual-auto-update">
             <span>
                 <strong>자동 갱신 허용</strong>
@@ -114,7 +117,7 @@ export async function showManualAtlasEntryEditor(category, entityId = null, { dr
                 <span></span>
             </span>
         </label>
-        ${draft ? '' : '<h4 class="stsm-atlas-editor-section-title">항목 내용</h4>'}
+        ${draft || legacy ? '' : '<h4 class="stsm-atlas-editor-section-title">항목 내용</h4>'}
         <div class="stsm-atlas-editor-fields">
             ${config.fields.map(([path, label, type]) => renderField(path,
                 update && ['aliases', 'facts'].includes(path) ? `추가할 ${label}` : label, type, getPath(current, path))).join('')}
@@ -128,6 +131,7 @@ export async function showManualAtlasEntryEditor(category, entityId = null, { dr
     const popup = new Popup(form, POPUP_TYPE.CONFIRM, '', {
         okButton: current ? '수정하기' : '추가',
         cancelButton: '취소',
+        wide: legacy,
         onClosing: draft ? currentPopup => {
             if (currentPopup.result !== 1) return true;
             try {

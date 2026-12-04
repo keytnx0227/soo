@@ -5,6 +5,7 @@ import { bindCoverageMap } from './records/coverage-map-view.js';
 import {
     beginOperation,
     endOperation,
+    getExtensionState,
     isExtensionEnabled,
     updateOperation,
 } from './core/extension-state.js';
@@ -13,6 +14,7 @@ import { bindRegenerationPending } from './ui/regeneration-pending-view.js';
 import { getPendingRegenerations, queueRegeneration } from './records/regeneration-review.js';
 import { bindDataTransfer } from './ui/data-transfer-view.js';
 import { buildPopup } from './ui/popup-template.js';
+import { applyVisualTheme, getVisualTheme } from './ui/appearance.js';
 import { bindSectionNavigation } from './ui/section-navigation.js';
 import { bindSectionTooltips } from './ui/section-tooltip.js';
 import { bindPeopleMemoryView, renderPeopleMemory } from './memory/people-memory-view.js';
@@ -166,19 +168,66 @@ async function openSummarizerPopup() {
             message: '구조화 데이터는 유지되지만 기존 렌더링 문자열을 저장소에서 정리하지 못했습니다.',
         });
     }
-    const root = buildPopup();
+    try {
+        await applyVisualTheme(getVisualTheme());
+    } catch (error) {
+        toastr.error(error.message);
+        return;
+    }
+    if (popup) return;
+    const root = buildPopup({ onThemeChange });
     currentRoot = root;
-    const cleanup = bindEvents(root);
+    let cleanup = bindEvents(root);
+    const isLegacy = view => view.dataset.layout === 'legacy';
 
     popup = new Popup(root, POPUP_TYPE.TEXT, '', {
         wide: true,
+        large: isLegacy(root),
         okButton: '닫기',
     });
-    bindSectionNavigation(root, popup.buttonControls);
+    let cleanupNavigation = !isLegacy(root) ? bindSectionNavigation(root, popup.buttonControls) : null;
+
+    async function onThemeChange(theme, previous) {
+        const replacingLayout = isLegacy(previous) !== (theme === 'legacy');
+        const shell = popup;
+        const applied = await applyVisualTheme(theme, () => {
+            if (popup !== shell || currentRoot !== previous) return false;
+            if (replacingLayout && getExtensionState().operation) {
+                throw new Error('작업이 끝난 뒤 화면 스타일을 바꿔주세요.');
+            }
+            return true;
+        });
+        if (!applied || !replacingLayout) return applied;
+        if (popup !== shell || currentRoot !== previous) return false;
+
+        const next = buildPopup({ theme, onThemeChange });
+        const preservedControls = [
+            '#stsm-range-start', '#stsm-range-end', '#stsm-generation-chat', '#stsm-record-sort',
+            '.stsm-record-search-mode', '.stsm-record-search-input', '[data-user-edited-only]',
+        ];
+        for (const selector of preservedControls) {
+            const source = previous.querySelector(selector);
+            const target = next.querySelector(selector);
+            if (source.type === 'checkbox') target.checked = source.checked;
+            else target.value = source.value;
+        }
+        cleanup();
+        cleanupNavigation?.();
+        previous.replaceWith(next);
+        shell.dlg.classList.toggle('large_dialogue_popup', isLegacy(next));
+        shell.dlg.classList.toggle('stsm-dialog-shell', !isLegacy(next));
+        currentRoot = next;
+        cleanup = bindEvents(next);
+        setActiveTab(next, previous.dataset.activeTab);
+        cleanupNavigation = !isLegacy(next) ? bindSectionNavigation(next, shell.buttonControls) : null;
+        next.querySelector('[data-stsm-theme]').focus();
+        return true;
+    }
 
     try {
         await popup.show();
     } finally {
+        cleanupNavigation?.();
         cleanup();
         currentRoot = null;
         popup = null;
@@ -814,7 +863,7 @@ async function runSummarization(root) {
             onProgress: ({ current, total, chunk }) => {
                 summaryLabel = `#${chunk.startId} ~ #${chunk.endId} 요약 중`;
                 renderProgress();
-                root.querySelector('#stsm-summarize span').textContent = `요약 중 ${current}/${total}`;
+                setSummarizeLabel(root, `요약 중 ${current}/${total}`);
             },
             onRecord: record => {
                 if (!abortController.signal.aborted && isExtensionEnabled() && getSettings().translation.autoTranslate) {
@@ -916,7 +965,12 @@ function setSummarizing(root, value) {
             delete element.dataset.stsmWasDisabled;
         }
     });
-    root.querySelector('#stsm-summarize span').textContent = value ? '요약 중...' : '요약하기';
+    setSummarizeLabel(root, value ? '요약 중...' : '요약하기');
+}
+
+function setSummarizeLabel(root, label) {
+    const button = root.querySelector('#stsm-summarize');
+    (button.querySelector('span') || button).textContent = label;
 }
 
 function setActiveTab(root, tabName) {
@@ -1570,6 +1624,7 @@ function initialize() {
         }));
     initializeSummaryContext();
     initializeMessageVisibility();
+    applyVisualTheme(getVisualTheme()).catch(error => console.error('[Chat Summarizer]', error));
     addMenuItem();
 }
 

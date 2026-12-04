@@ -6754,67 +6754,6 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
 
 }
 
-:root[data-stsm-theme="legacy"] {
-    #stsm-root .stsm-app-title { display: none; }
-    #stsm-root .stsm-tab { display: inline-flex; align-items: center; gap: 4px; }
-    .stsm-dialog-shell:has(#stsm-root) .popup-content { min-height: 0; overflow-y: auto; }
-    #stsm-root .stsm-appearance {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-    }
-    #stsm-root .stsm-appearance select { width: min(60%, 190px); }
-    #stsm-root .stsm-summary-workspace { display: grid; gap: 12px; }
-    #stsm-root .stsm-summary-input-row { display: block; }
-    #stsm-root .stsm-summary-status { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 6px; }
-    #stsm-root .stsm-summary-status-title {
-        flex-direction: row;
-        justify-content: space-between;
-        gap: 6px;
-        padding: 0;
-        border: 0;
-    }
-    #stsm-root .stsm-summary-status-title h3 { margin: 0; font-size: 1em; }
-    #stsm-root .stsm-summary-status-metrics { margin: 0; }
-    #stsm-root .stsm-summary-status-item { min-width: 0; padding-inline: 4px; }
-    #stsm-root .stsm-summary-status-item dd { margin: 0; font-weight: 700; }
-    #stsm-root #stsm-summary-coverage { width: 100%; }
-    #stsm-root .stsm-generation-options {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin-top: 8px;
-    }
-    #stsm-root .stsm-range-editor .text_pole { width: 100%; min-width: 0; }
-    #stsm-root :is(.stsm-run-button, .stsm-inline-action, .stsm-icon-control):not([hidden]),
-    .stsm-dialog-shell .stsm-coverage-apply-range:not([hidden]) {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 5px;
-        width: fit-content;
-        min-height: 26px;
-        padding: 3px 6px;
-        border: 1px solid var(--SmartThemeBorderColor);
-        border-radius: 5px;
-        background: var(--SmartThemeBlurTintColor);
-        color: var(--SmartThemeBodyColor);
-        font: inherit;
-    }
-    #stsm-root :is(.stsm-run-button, .stsm-inline-action, .stsm-icon-control):enabled:hover,
-    .stsm-dialog-shell .stsm-coverage-apply-range:enabled:hover { background: var(--white10a); }
-    .stsm-dialog-shell .stsm-memory-chat .menu_button {
-        min-height: 28px;
-        width: auto;
-        max-width: 100%;
-        margin: 0;
-        white-space: nowrap;
-    }
-}
-
 .stsm-section-navigation {
     position: relative;
     margin-inline-end: auto;

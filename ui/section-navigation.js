@@ -53,10 +53,17 @@ export function bindSectionNavigation(root, footer) {
         menu.open = false;
         menu.querySelector('summary').focus();
     });
-    footer.closest('dialog')?.addEventListener('pointerdown', event => {
+    const dialog = footer.closest('dialog');
+    const closeOutside = event => {
         if (menu.open && !menu.contains(event.target)) menu.open = false;
-    });
+    };
+    dialog?.addEventListener('pointerdown', closeOutside);
     root.addEventListener('stsm:tab-changed', refresh);
     footer.prepend(menu);
     refresh();
+    return () => {
+        dialog?.removeEventListener('pointerdown', closeOutside);
+        root.removeEventListener('stsm:tab-changed', refresh);
+        menu.remove();
+    };
 }

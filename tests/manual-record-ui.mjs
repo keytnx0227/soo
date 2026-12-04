@@ -12,6 +12,7 @@ for (const name of [
     'summary/summary-format.js', 'memory/people-feelings.js', 'memory/people-feelings-view.js',
     'records/structured-editor-order.js', 'records/structured-summary-editor.js', 'records/records-view.js',
     'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'memory/atlas-editor.js', 'ui/popup-template.js',
+    'ui/legacy-popup-layout.js', 'ui/appearance.js',
     'summary/compression-view.js',
     'summary/range-utils.js', 'records/manual-record-settings.js', 'records/manual-atlas-draft.js', 'records/manual-atlas-view.js',
     'records/record-memory-updates-view.js', 'summary/context-block-composer.js', 'ui/section-tooltip.js',
@@ -28,6 +29,7 @@ for (const name of [
     'summary/compression-template-view.js',
 ]) sources[name] = await readFile(new URL(name, root), 'utf8');
 const css = await readFile(new URL('style.css', root), 'utf8');
+const legacyCss = await readFile(new URL('style-legacy.css', root), 'utf8');
 const output = new URL('personal-notes/manual-record-ui/', root);
 const sourcePalettes = {
     light: ['00105b', '6061b6', 'c9b5e0', 'fcf9ec'],
@@ -177,6 +179,13 @@ try {
             }
             Object.assign(scope, {
                 Popup, POPUP_TYPE: { CONFIRM: 1 }, POPUP_RESULT: { AFFIRMATIVE: 1 },
+                getVisualTheme: () => document.documentElement.dataset.stsmTheme || localStorage.getItem('stsm.visual-theme') || 'light',
+                applyVisualTheme: async theme => {
+                    document.documentElement.dataset.stsmTheme = theme;
+                    localStorage.setItem('stsm.visual-theme', theme);
+                    return true;
+                },
+                isLegacyAppearance: () => document.documentElement.dataset.stsmTheme === 'legacy',
                 getSettings: () => settings, getExtensionState: () => ({}),
                 getSummaryRecordIndex: () => records,
                 getSummaryRecord: id => records.find(record => record.id === id),
@@ -251,7 +260,9 @@ try {
             window.currentAtlas = () => scope.getAtlasProjection();
             const manual = load('records/manual-record-view.js', ['openManualRecordEditor', 'bindManualRecordView'], scope);
             window.openManual = () => { void manual.openManualRecordEditor(); };
+            Object.assign(scope, load('ui/legacy-popup-layout.js', ['renderLegacyOpening']));
             const popupTemplate = load('ui/popup-template.js', ['buildPopup', 'renderRecordSearchControls'], scope);
+            window.renderLegacyFixture = () => popupTemplate.buildPopup({ theme: 'legacy' }).outerHTML;
             const fullscreenRecords = Array.from({ length: 14 }, (_, index) => ({
                 id: `fullscreen-${index}`, type: 'summary', startId: index * 5, endId: index * 5 + 4,
                 content: '정원에서 두 사람은 다시 만났다. 상처를 주는 말 대신 서로에게 부드럽게 말하기로 약속했다.\n\n“이번에는 먼저 알려줄게.”',
@@ -296,8 +307,8 @@ try {
                 root.querySelector('#stsm-status-total').textContent = '128';
                 root.querySelector('#stsm-status-summarized').textContent = '96';
                 root.querySelector('#stsm-status-last-id').textContent = '#95';
-                root.querySelector('#stsm-summary-coverage').max = 128;
-                root.querySelector('#stsm-summary-coverage').value = 96;
+                const coverage = root.querySelector('#stsm-summary-coverage');
+                if (coverage) { coverage.max = 128; coverage.value = 96; }
                 root.querySelector('#stsm-range-start').value = '96';
                 root.querySelector('#stsm-range-end').value = '127';
                 load('summary/compression-template-view.js', ['renderCompressionTemplateSettings'], {
@@ -545,24 +556,41 @@ try {
         await atlasEditor.getByRole('heading', { name: '인물 직접 수정' }).waitFor();
         const personAtlasMarkup = await atlasEditor.evaluate(el => el.outerHTML);
         await page.locator('.test-popup:has(.stsm-atlas-editor) .test-cancel').click();
+        await page.evaluate(() => { document.documentElement.dataset.stsmTheme = 'legacy'; window.openFullscreenRecords(); });
+        await fullscreen.locator('.stsm-records-fullscreen-toolbar strong').getByText('요약 기록').waitFor();
+        await page.locator('.test-popup:has(.stsm-records-fullscreen) .test-submit').click();
+        await page.evaluate(() => window.openWorldEditor());
+        await atlasEditor.locator('.stsm-section-title').getByText('세계 설정 직접 수정').waitFor();
+        assert.equal(await atlasEditor.locator('.stsm-atlas-editor-header').count(), 0);
+        await page.locator('.test-popup:has(.stsm-atlas-editor) .test-cancel').click();
+        await page.evaluate(() => { document.documentElement.dataset.stsmTheme = 'light'; });
         if (hostPublic) {
             const hostPage = await browser.newPage({ viewport: { width: width === 360 ? 357 : width, height: 795 } });
             try {
                 const markup = await main.evaluate(el => el.outerHTML);
+                const legacyMarkup = await page.evaluate(() => window.renderLegacyFixture());
                 await hostPage.route('http://host.stsm.test/**', async route => {
                     const path = new URL(route.request().url()).pathname;
                     if (path === '/') {
                         await route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="ko"><meta charset="utf-8">
                         <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/css/popup.css">
                         <link rel="stylesheet" href="/css/fontawesome.min.css"><link rel="stylesheet" href="/css/solid.min.css">
-                        <link rel="stylesheet" href="/extension.css">
                         <dialog class="popup stsm-dialog-shell wide_dialogue_popup"><div class="popup-body">
                             <div class="popup-content">${markup}</div>
                             <div class="popup-controls"><div class="menu_button popup-button popup-button-ok">닫기</div></div>
-                        </div></dialog><script>document.querySelector('dialog').showModal()</script></html>` });
-                    } else if (path === '/extension.css') {
+                        </div></dialog><script type="module">
+                        import { applyVisualTheme } from '/stsm/ui/appearance.js';
+                        window.applyFixtureTheme = applyVisualTheme;
+                        await applyVisualTheme('light');
+                        document.querySelector('dialog').showModal();
+                        </script></html>` });
+                    } else if (path === '/stsm/style.css') {
                         await route.fulfill({ contentType: 'text/css', body: css });
-                    } else if (path === '/assets/PretendardVariable.woff2') {
+                    } else if (path === '/stsm/style-legacy.css') {
+                        await route.fulfill({ contentType: 'text/css', body: legacyCss });
+                    } else if (path === '/stsm/ui/appearance.js') {
+                        await route.fulfill({ contentType: 'text/javascript', body: sources['ui/appearance.js'] });
+                    } else if (path === '/stsm/assets/PretendardVariable.woff2') {
                         await route.fulfill({ path: fileURLToPath(new URL('assets/PretendardVariable.woff2', root)) });
                     } else if (/^\/(?:css\/|webfonts\/|lib\/|style\.css$)[a-zA-Z0-9/_.-]*$/.test(path) && !path.includes('..')) {
                         await route.fulfill({ path: fileURLToPath(new URL(path.slice(1), hostPublic)) }).catch(() => route.abort());
@@ -571,6 +599,7 @@ try {
                     }
                 });
                 await hostPage.goto('http://host.stsm.test/');
+                await hostPage.locator('dialog[open]').waitFor();
                 await hostPage.evaluate(() => {
                     document.querySelector('#stsm-extension-enabled').checked = true;
                     document.querySelector('#stsm-range-start').value = '96';
@@ -874,17 +903,33 @@ try {
                     :root { --SmartThemeBodyColor: #463342; --SmartThemeBlurTintColor: #fff5f8; --SmartThemeBorderColor: #dbbac5; }
                     #stsm-root .menu_button { background-color: #e8ccd6 !important; }
                 ` });
-                await hostPage.evaluate(() => { document.documentElement.dataset.stsmTheme = 'legacy'; });
+                const modernMarkup = await dialog.locator('.popup-content').innerHTML();
+                await hostPage.evaluate(async markup => {
+                    await window.applyFixtureTheme('legacy');
+                    const shell = document.querySelector('dialog');
+                    shell.classList.remove('stsm-dialog-shell');
+                    shell.classList.add('large_dialogue_popup');
+                    shell.querySelector('.popup-content').innerHTML = markup;
+                }, legacyMarkup);
                 const legacy = await hostPage.locator('#stsm-root').evaluate(root => {
                     const styles = getComputedStyle(root);
                     return [styles.color, styles.getPropertyValue('--stsm-theme-fill').trim(),
                         getComputedStyle(root.querySelector('#stsm-range-after-last')).backgroundColor,
                         getComputedStyle(root.closest('dialog')).backgroundColor,
+                        root.firstElementChild.className, Boolean(root.querySelector('.stsm-summary-workspace')),
+                        [...document.querySelectorAll('link[href*="/stsm/style"]')].map(link => link.media),
                     ];
                 });
-                assert.deepEqual(legacy, ['rgb(70, 51, 66)', '', 'rgb(232, 204, 214)', 'rgb(255, 245, 248)']);
+                assert.deepEqual(legacy, ['rgb(70, 51, 66)', '', 'rgb(232, 204, 214)', 'rgb(255, 245, 248)',
+                    'stsm-tabs', false, ['not all', 'all']]);
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`theme-legacy-${width}.png`, output)), animations: 'disabled' });
-                await hostPage.evaluate(() => { document.documentElement.dataset.stsmTheme = 'classic-blue'; });
+                await hostPage.evaluate(async markup => {
+                    await window.applyFixtureTheme('classic-blue');
+                    const shell = document.querySelector('dialog');
+                    shell.classList.remove('large_dialogue_popup');
+                    shell.classList.add('stsm-dialog-shell');
+                    shell.querySelector('.popup-content').innerHTML = markup;
+                }, modernMarkup);
                 assert.equal((await inspectControl('#stsm-summarize'))[1], 'rgb(49, 89, 199)', 'modern palette returns without a reload');
                 await legacyTheme.evaluate(el => el.remove());
                 await hostPage.evaluate(() => {

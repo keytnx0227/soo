@@ -1,10 +1,12 @@
 import { Popup as HostPopup, PopupUtils, POPUP_TYPE } from '../../../../../scripts/popup.js';
+import { isLegacyAppearance } from './appearance.js';
 
 export { POPUP_TYPE, POPUP_RESULT } from '../../../../../scripts/popup.js';
 
 export class Popup extends HostPopup {
     constructor(content, type, ...args) {
         super(content, type, ...args);
+        if (isLegacyAppearance()) return;
         this.dlg.classList.add('stsm-dialog-shell');
         if (type === POPUP_TYPE.CONFIRM || type === POPUP_TYPE.INPUT) {
             this.dlg.classList.add('stsm-dialog-decision');

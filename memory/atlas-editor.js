@@ -1,4 +1,5 @@
 import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
+import { isLegacyAppearance } from '../ui/appearance.js';
 import { escapeHtml } from '../core/utils.js';
 import {
     clearAtlasEntityCorrection,
@@ -82,10 +83,11 @@ export async function showAtlasEditor(category, entityId) {
     const form = document.createElement('div');
     form.className = 'stsm-atlas-editor';
     form.innerHTML = `
+        ${isLegacyAppearance() ? `<div class="stsm-section-title">${escapeHtml(displayName)} 수정</div>` : `
         <header class="stsm-atlas-editor-header">
             <i class="fa-solid fa-book-open" aria-hidden="true"></i>
             <h3>${escapeHtml(displayName)} 수정</h3>
-        </header>
+        </header>`}
         <div class="stsm-atlas-editor-fields">
             ${definitions.map(definition => renderFieldEditor(definition, getPath(current, definition.path), existing[definition.path])).join('')}
             ${category === 'people' ? renderRelationshipEditor(current.relationships, existing.relationships) : ''}

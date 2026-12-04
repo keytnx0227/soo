@@ -1,4 +1,5 @@
 import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
+import { isLegacyAppearance } from '../ui/appearance.js';
 import { bindManualRecordView } from './manual-record-view.js';
 import { compareRecordPosition, hasMessageRange, recordRangeLabel } from '../summary/record-placement.js';
 import { getTokenCount } from '../../../../../scripts/tokenizers.js';
@@ -211,13 +212,15 @@ async function showRecordsFullscreen(
 ) {
     const content = document.createElement('div');
     content.className = 'stsm-records-fullscreen';
+    const legacy = isLegacyAppearance();
     content.innerHTML = `
         <div class="stsm-records-fullscreen-toolbar">
-            <h3>요약 기록</h3>
+            ${legacy ? '<strong>요약 기록</strong><label class="stsm-field stsm-sort-field">' : '<h3>요약 기록</h3>'}
             <select class="stsm-records-fullscreen-sort text_pole" aria-label="요약 기록 정렬">
                 <option value="id-desc">ID 높은 순</option>
                 <option value="id-asc">ID 낮은 순</option>
             </select>
+            ${legacy ? '</label>' : ''}
         </div>
         <div class="stsm-record-memory-browser">
             <div class="stsm-record-memory-tabs" role="tablist" aria-label="기억 종류">
@@ -265,6 +268,8 @@ async function showRecordsFullscreen(
     try {
         await new Popup(content, POPUP_TYPE.TEXT, '', {
             okButton: '닫기',
+            wide: legacy,
+            large: legacy,
             allowVerticalScrolling: false,
         }).show();
     } finally {

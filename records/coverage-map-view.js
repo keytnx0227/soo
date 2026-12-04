@@ -1,4 +1,5 @@
 import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
+import { isLegacyAppearance } from '../ui/appearance.js';
 import { collectChatRangeMessages, renderChatMessage } from './chat-message-view.js';
 import { getCoverageSegments } from '../summary/range-utils.js';
 import { addExtensionErrorLog } from '../diagnostics/summary-error-state.js';
@@ -127,7 +128,7 @@ function selectSegment(root, segment, chat, applyRange) {
             <span>${messages.length.toLocaleString()}개 메시지</span>
         </div>
         ${segment.summarized ? '' : `
-            <button class="stsm-coverage-apply-range" type="button">
+            <button class="stsm-coverage-apply-range${isLegacyAppearance() ? ' menu_button interactable' : ''}" type="button">
                 <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i>
                 <span>요약 범위로 지정</span>
             </button>

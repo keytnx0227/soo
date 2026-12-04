@@ -7,6 +7,7 @@ test('extension dialogs apply the shared skin and retain host confirmation and i
     const instances = [];
     const types = { TEXT: 1, CONFIRM: 2, INPUT: 3 };
     let nextResult;
+    let legacy = false;
     class HostPopup {
         constructor(...args) {
             this.args = args;
@@ -21,6 +22,7 @@ test('extension dialogs apply the shared skin and retain host confirmation and i
         HostPopup,
         PopupUtils: { BuildTextWithHeader: (header, text) => ({ header, text }) },
         POPUP_TYPE: types,
+        isLegacyAppearance: () => legacy,
     });
 
     const content = {};
@@ -41,4 +43,7 @@ test('extension dialogs apply the shared skin and retain host confirmation and i
     nextResult = 'edited';
     assert.equal(await Popup.show.input('Name', null, 'previous'), 'edited');
     assert.equal(instances.at(-1).args[2], 'previous');
+    legacy = true;
+    const oldConfirmation = new Popup(content, types.CONFIRM, '', options);
+    assert.deepEqual([...oldConfirmation.dlg.classList], []);
 });

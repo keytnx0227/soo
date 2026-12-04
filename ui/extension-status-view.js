@@ -79,7 +79,9 @@ export function renderExtensionStatus(root, state = getExtensionState()) {
 
     face.textContent = !state.enabled ? '－_－' : isWorking ? '•̀ᴗ•́' : '◕‿◕';
     enabled.textContent = state.enabled ? '켜짐' : '꺼짐';
-    operation.textContent = state.operation?.label || '';
+    operation.textContent = root.dataset.layout === 'legacy'
+        ? `· ${state.operation?.label || '작업 없음'}`
+        : state.operation?.label || '';
     operation.hidden = !operation.textContent;
     toggle.checked = state.enabled;
     toggle.disabled = isWorking;

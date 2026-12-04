@@ -1,12 +1,15 @@
 import { SUMMARY_SECTION_DESCRIPTIONS } from '../summary/summary-format.js';
+import { applyVisualTheme, getVisualTheme } from './appearance.js';
+import { renderLegacyOpening } from './legacy-popup-layout.js';
 
-const THEME_STORAGE_KEY = 'stsm.visual-theme';
-
-export function buildPopup() {
+export function buildPopup({ theme = getVisualTheme(), onThemeChange = value => applyVisualTheme(value) } = {}) {
     const root = document.createElement('div');
     root.id = 'stsm-root';
     root.dataset.activeTab = 'summary';
+    const legacy = theme === 'legacy';
+    root.dataset.layout = legacy ? 'legacy' : 'modern';
     root.innerHTML = `
+        ${legacy ? renderLegacyOpening() : `
         <header class="stsm-app-header">
             <h2 class="stsm-app-title"><i class="stsm-app-mark fa-solid fa-feather-pointed" aria-hidden="true"></i>Chat Summarizer</h2>
             <div class="stsm-extension-status" role="status" aria-live="polite">
@@ -101,9 +104,11 @@ export function buildPopup() {
                 </div>
             </div>
             </div>
+            `}
+            ${legacy ? '<div class="stsm-settings-section"><div class="stsm-section-title">요약 사용 설정</div>' : `
             <details class="stsm-summary-config">
                 <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> 요약 사용 설정</summary>
-                <div class="stsm-summary-config-body">
+                <div class="stsm-summary-config-body">`}
                 <div class="stsm-injection-grid">
                     <div class="stsm-injection-mode-group">
                         <label class="stsm-field"><span>사용 방법</span><select id="stsm-injection-mode" class="text_pole"><option value="macro">매크로로만 사용</option><option value="depth">채팅 깊이에 주입</option><option value="prompt">프롬프트 영역에 주입</option></select></label>
@@ -218,8 +223,7 @@ export function buildPopup() {
                         <div class="stsm-long-term-result stsm-long-term-last-result" aria-live="polite"></div>
                     </div>
                 </div>
-                </div>
-            </details>
+            ${legacy ? '</div>' : '</div></details>'}
         </section>
 
         <section id="stsm-panel-records" class="stsm-panel" role="tabpanel" hidden>
@@ -227,18 +231,18 @@ export function buildPopup() {
                 <div class="stsm-records-toolbar-actions">
                     <button id="stsm-open-compression" class="menu_button interactable" type="button" title="압축하기" aria-label="압축하기">
                         <i class="fa-solid fa-compress" aria-hidden="true"></i>
-                        <span>압축</span>
+                        <span>${legacy ? '압축하기' : '압축'}</span>
                     </button>
                     <button id="stsm-preview-summary-context" class="menu_button interactable" type="button" title="미리보기" aria-label="미리보기">
                         <i class="fa-solid fa-eye"></i>
-                        <span>합본</span>
+                        <span>${legacy ? '미리보기' : '합본'}</span>
                     </button>
                     <button id="stsm-memory-conversation" class="menu_button interactable" type="button" title="기억과 대화" aria-label="기억과 대화">
-                        <i class="fa-solid fa-comments" aria-hidden="true"></i><span>대화</span>
+                        <i class="fa-solid fa-comments" aria-hidden="true"></i><span>${legacy ? '기억과 대화' : '대화'}</span>
                     </button>
                     <button id="stsm-adjust-record-ranges" class="menu_button interactable" type="button" title="범위 일괄 교정" aria-label="범위 일괄 교정">
                         <i class="fa-solid fa-arrows-left-right"></i>
-                        <span>범위 교정</span>
+                        <span>${legacy ? '범위 일괄 교정' : '범위 교정'}</span>
                     </button>
                     <button id="stsm-delete-record-range" class="menu_button interactable" type="button" title="범위 삭제" aria-label="범위 삭제">
                         <i class="fa-solid fa-trash" aria-hidden="true"></i>
@@ -266,7 +270,7 @@ export function buildPopup() {
                 ${renderRecordSearchControls()}
                 <div id="stsm-record-list" class="stsm-record-list"></div>
             </div>
-            ${renderTranslationSettings()}
+            ${renderTranslationSettings(legacy)}
         </section>
 
         <section id="stsm-panel-memory" class="stsm-panel" role="tabpanel" hidden>
@@ -376,7 +380,7 @@ export function buildPopup() {
         </section>
 
         <section id="stsm-panel-settings" class="stsm-panel stsm-settings-panel" role="tabpanel" hidden>
-            <label class="stsm-appearance">
+            <label class="stsm-appearance${legacy ? ' stsm-field' : ''}">
                 <span><i class="fa-solid fa-palette" aria-hidden="true"></i> 화면 테마</span>
                 <select class="text_pole" data-stsm-theme>
                     <optgroup label="라이트">
@@ -668,17 +672,18 @@ export function buildPopup() {
             </div>
         </section>
     `;
-    const theme = root.querySelector('[data-stsm-theme]');
-    const applyTheme = () => { document.documentElement.dataset.stsmTheme = theme.value || 'light'; };
-    try {
-        const saved = localStorage.getItem(THEME_STORAGE_KEY);
-        if ([...theme.options].some(option => option.value === saved)) theme.value = saved;
-    } catch { /* The current window can still change themes when storage is unavailable. */ }
-    applyTheme();
-    theme.addEventListener('change', () => {
-        applyTheme();
-        try { localStorage.setItem(THEME_STORAGE_KEY, theme.value); }
-        catch { /* The selection still applies to the open popup. */ }
+    const select = root.querySelector('[data-stsm-theme]');
+    select.value = theme;
+    select.addEventListener('change', async () => {
+        select.disabled = true;
+        try {
+            if (!await onThemeChange(select.value, root)) select.value = getVisualTheme();
+        } catch (error) {
+            select.value = getVisualTheme();
+            toastr.error(error.message);
+        } finally {
+            select.disabled = false;
+        }
     });
     return root;
 }
@@ -800,10 +805,10 @@ function renderTab(name, label, icon, active = false) {
     `;
 }
 
-function renderTranslationSettings() {
+function renderTranslationSettings(legacy) {
     return `
-        <details class="stsm-translation-settings">
-            <summary class="stsm-translation-settings-title">번역 설정</summary>
+        ${legacy ? '<section class="stsm-translation-settings"><div class="stsm-translation-settings-title">번역 설정</div>'
+            : '<details class="stsm-translation-settings"><summary class="stsm-translation-settings-title">번역 설정</summary>'}
             <div class="stsm-translation-settings-body">
                 <div class="stsm-translation-grid">
                     <label class="stsm-field">
@@ -847,6 +852,6 @@ function renderTranslationSettings() {
                     <button id="stsm-delete-all-translations" class="menu_button interactable" type="button">일괄 번역 삭제</button>
                 </div>
             </div>
-        </details>
+        ${legacy ? '</section>' : '</details>'}
     `;
 }
