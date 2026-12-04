@@ -5236,8 +5236,8 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
 
     & :is(.menu_button, .popup-button) {
         color: var(--stsm-text);
-        background: var(--stsm-surface);
-        border: 1px solid var(--stsm-line);
+        background: var(--stsm-raised);
+        border: 1px solid transparent;
         border-radius: var(--stsm-radius-control);
         box-shadow: none;
         text-shadow: none;
@@ -5246,14 +5246,13 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
 
     & :is(.menu_button, .popup-button):enabled:hover {
         color: var(--stsm-text);
-        background: var(--stsm-raised);
-        border-color: var(--stsm-control-line);
+        background: color-mix(in srgb, var(--stsm-raised) 90%, var(--stsm-text));
     }
 
     & :is(input.text_pole:not([type="range"]), select, textarea) {
         color: var(--stsm-text);
         background: var(--stsm-bg);
-        border: 1px solid var(--stsm-line);
+        border: 1px solid transparent;
         border-radius: 6px;
         box-shadow: none;
         font-family: inherit;
@@ -5365,7 +5364,7 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 3px;
     padding: 4px;
-    border: 1px solid var(--stsm-line);
+    border: 1px solid transparent;
     border-radius: var(--stsm-radius-surface);
     background: var(--stsm-bg);
     overflow: visible;
@@ -5391,7 +5390,6 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
 #stsm-root .stsm-tab[aria-selected="true"] {
     color: var(--stsm-text);
     font-weight: 680;
-    border-color: var(--stsm-line);
     background: var(--stsm-surface);
     box-shadow: 0 1px 2px rgb(17 24 39 / 8%);
 }
@@ -5431,14 +5429,13 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     justify-content: flex-end;
     margin: 0;
     padding: 8px 23px;
-    border-top: 1px solid var(--stsm-line);
     background: var(--stsm-bg);
     border-radius: 0 0 var(--stsm-radius-surface) var(--stsm-radius-surface);
 }
 .popup:has(#stsm-root) .popup-controls .popup-button {
     color: var(--stsm-muted);
     background: transparent;
-    border-color: var(--stsm-line);
+    border-color: transparent;
     box-shadow: none;
     margin: 0;
     padding: 6px 10px;
@@ -5465,7 +5462,6 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     gap: 7px;
     margin: 0;
     padding: 8px 20px;
-    border-top: 1px solid var(--stsm-line);
     background: var(--stsm-bg);
     border-radius: 0 0 var(--stsm-radius-surface) var(--stsm-radius-surface);
 }
@@ -5475,7 +5471,7 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     min-height: 29px;
     margin: 0;
     padding: 4px 10px;
-    border: 1px solid var(--stsm-line);
+    border: 1px solid transparent;
     border-radius: var(--stsm-radius-control);
     color: var(--stsm-muted);
     background: var(--stsm-surface);
@@ -5538,7 +5534,7 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     min-height: 58px;
     min-width: 0;
     padding: 7px 11px 4px;
-    border: 1px solid var(--stsm-line);
+    border: 1px solid transparent;
     border-radius: var(--stsm-radius-surface);
     background: var(--stsm-bg);
 }
@@ -5630,7 +5626,7 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     padding: 13px 14px;
     color: var(--stsm-coverage-ink);
     background: var(--stsm-bg);
-    border: 1px solid var(--stsm-line);
+    border: 1px solid transparent;
     border-radius: 8px;
 }
 #stsm-root .stsm-summary-status-title { padding: 0; border: 0; flex-wrap: wrap; gap: 4px 8px; }
@@ -5767,15 +5763,15 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
 #stsm-root .stsm-settings-group > .stsm-settings-top-grid { padding: 3px 7px 12px; }
 :where(#stsm-root, dialog:has(.stsm-atlas-fullscreen))
     :is(.stsm-person-card, .stsm-item-card, .stsm-commitment-card, .stsm-event-card, .stsm-world-card) {
-    background: var(--stsm-surface);
-    border-color: var(--stsm-line);
+    background: var(--stsm-bg);
+    border-color: transparent;
 }
 
 :where(#stsm-root, dialog:has(.stsm-records-fullscreen)) .stsm-record {
     gap: 9px;
     padding: 13px 14px;
     background: var(--stsm-bg);
-    border: 1px solid var(--stsm-line);
+    border: 1px solid transparent;
     border-radius: 8px;
 }
 #stsm-root .stsm-record-memory-browser {
@@ -5792,7 +5788,7 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     gap: 4px;
     padding: 3px;
     background: var(--stsm-bg);
-    border: 1px solid var(--stsm-line);
+    border: 1px solid transparent;
     border-radius: 7px;
 }
 #stsm-root .stsm-record-memory-tabs .menu_button {
@@ -5812,7 +5808,7 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     background: transparent;
 }
 #stsm-root .stsm-records-toolbar-actions > .menu_button:enabled:hover { background: var(--stsm-raised); }
-#stsm-root .stsm-record-header { padding-bottom: 7px; border-bottom: 1px solid var(--stsm-line); }
+#stsm-root .stsm-record-header { padding-bottom: 3px; }
 #stsm-root .stsm-record-range strong { font-weight: 680; font-variant-numeric: tabular-nums; }
 #stsm-root .stsm-record-range > span { color: var(--stsm-muted); }
 #stsm-root .stsm-record-content { font-size: 14px; line-height: 1.7; }
@@ -5849,12 +5845,15 @@ dialog:has(.stsm-generation-chat) :is(.popup-button-ok, .popup-button-cancel) {
     border-color: var(--stsm-line);
 }
 
-dialog:has(.stsm-generation-chat) .stsm-generation-bubble { background: var(--stsm-bg); }
+dialog:has(.stsm-generation-chat) .stsm-generation-bubble {
+    background: var(--stsm-bg);
+    border-color: transparent;
+}
 dialog:has(.stsm-generation-chat) .is-user .stsm-generation-bubble { background: var(--stsm-accent-soft); }
 dialog:has(.stsm-generation-chat) .is-structured .stsm-generation-bubble { background: transparent; }
 dialog:has(.stsm-generation-chat) .stsm-generation-result {
     background: var(--stsm-bg);
-    border: 1px solid var(--stsm-line);
+    border: 1px solid transparent;
     border-radius: var(--stsm-radius-surface);
 }
 dialog:has(.stsm-generation-chat) .stsm-generation-chat > header {
@@ -5935,7 +5934,7 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 .stsm-appearance select { width: 100%; min-width: 0; margin: 0; }
 
 .stsm-summary-config {
-    border-block: 1px solid var(--stsm-line);
+    border-top: 1px solid var(--stsm-line);
     margin-top: 8px;
 }
 .stsm-summary-config > summary {
