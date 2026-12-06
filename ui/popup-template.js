@@ -11,9 +11,10 @@ export function buildPopup({ theme = getVisualTheme(), onThemeChange = value => 
     root.innerHTML = `
         ${legacy ? renderLegacyOpening() : `
         <header class="stsm-app-header">
-            <h2 class="stsm-app-title"><i class="stsm-app-mark fa-solid fa-feather-pointed" aria-hidden="true"></i>Chat Summarizer</h2>
+            <h2 class="stsm-app-title" aria-label="Chat Summarizer"><i class="stsm-app-mark fa-solid fa-feather-pointed" aria-hidden="true"></i><span>Chat Summarizer</span></h2>
             <div class="stsm-extension-status" role="status" aria-live="polite">
             <span class="stsm-extension-status-face" aria-hidden="true">◕‿◕</span>
+            <span class="stsm-extension-status-operation" hidden></span>
             <div class="stsm-extension-status-copy">
                 <strong class="stsm-extension-status-enabled">켜짐</strong>
             </div>
@@ -38,8 +39,6 @@ export function buildPopup({ theme = getVisualTheme(), onThemeChange = value => 
             </div>
             </div>
         </header>
-        <p class="stsm-extension-status-operation" role="status" aria-live="polite" hidden></p>
-
         <div class="stsm-tabs" role="tablist" aria-label="Chat Summarizer">
             ${renderTab('summary', '요약', 'fa-align-left', true)}
             ${renderTab('records', '기록', 'fa-layer-group')}

@@ -5373,7 +5373,17 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 .stsm-app-header .stsm-extension-status-working .stsm-extension-status-face {
     color: var(--stsm-accent);
 }
+.stsm-app-header:has(.stsm-extension-status-working) {
+    grid-template-columns: auto minmax(0, 1fr);
+}
+.stsm-app-header:has(.stsm-extension-status-working) .stsm-app-title > span {
+    display: none;
+}
+.stsm-app-header .stsm-extension-status-working {
+    grid-template-columns: 28px minmax(0, 1fr) max-content auto;
+}
 .stsm-extension-status-operation { color: var(--stsm-muted); opacity: 1; }
+.stsm-app-header .stsm-extension-status-operation[hidden] { display: none; }
 .stsm-app-header #stsm-error-toggle { width: 28px; min-width: 28px; min-height: 26px; margin: 0; }
 .stsm-app-header #stsm-error-toggle:not(.stsm-error-unread) { border-color: transparent; background: transparent; }
 .stsm-icon-control {
@@ -6220,9 +6230,6 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
     .stsm-app-header { gap: 6px 8px; }
     .stsm-app-header .stsm-extension-status,
     .stsm-app-header .stsm-extension-status-actions { gap: 4px; }
-    .stsm-app-header .stsm-extension-status-operation { max-width: 72px; }
-    .stsm-app-header .stsm-extension-status-operation { display: none; }
-    .stsm-app-header .stsm-extension-status-working .stsm-extension-status-operation { display: block; }
     #stsm-root .stsm-panel { padding: 18px 0 12px; }
     .stsm-summary-status-item dt { font-size: 11px; }
     .stsm-summary-status-item dd { font-size: 22px; line-height: 1.15; }
@@ -6341,19 +6348,6 @@ dialog:has(.stsm-generation-chat) .stsm-generation-history { border-top: 0; }
 }
 
 #stsm-root .stsm-tabs { margin-bottom: 7px; }
-#stsm-root > .stsm-extension-status-operation {
-    flex: 0 0 auto;
-    margin: 0 0 7px;
-    padding: 5px 8px;
-    border-radius: var(--stsm-radius-control);
-    background: var(--stsm-accent-soft);
-    color: var(--stsm-text);
-    font-size: 12px;
-    line-height: 1.35;
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-#stsm-root > .stsm-extension-status-operation[hidden] { display: none; }
 #stsm-root .stsm-long-term-heading > div { flex: 1 1 auto; }
 #stsm-root .stsm-long-term-heading .stsm-switch { align-self: flex-start; margin-top: 3px; }
 

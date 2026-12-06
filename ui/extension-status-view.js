@@ -77,12 +77,15 @@ export function renderExtensionStatus(root, state = getExtensionState()) {
     const operation = root.querySelector('.stsm-extension-status-operation');
     const toggle = root.querySelector('#stsm-extension-enabled');
 
-    face.textContent = !state.enabled ? '－_－' : isWorking ? '•̀ᴗ•́' : '◕‿◕';
+    const legacy = root.dataset.layout === 'legacy';
+    const workingFace = legacy ? '•̀ᴗ•́' : '•ᴗ•';
+    face.textContent = !state.enabled ? '－_－' : isWorking ? workingFace : '◕‿◕';
     enabled.textContent = state.enabled ? '켜짐' : '꺼짐';
-    operation.textContent = root.dataset.layout === 'legacy'
+    operation.textContent = legacy
         ? `· ${state.operation?.label || '작업 없음'}`
         : state.operation?.label || '';
     operation.hidden = !operation.textContent;
+    if (!legacy) operation.title = operation.textContent;
     toggle.checked = state.enabled;
     toggle.disabled = isWorking;
     const cancelSummary = root.querySelector('#stsm-cancel-summary');

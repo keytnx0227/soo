@@ -338,9 +338,9 @@ try {
                 const popup = new Popup(root, 0, '', { okButton: '닫기' });
                 const { bindSectionNavigation } = load('ui/section-navigation.js', ['bindSectionNavigation']);
                 const { renderExtensionStatus } = load('ui/extension-status-view.js', ['renderExtensionStatus']);
-                window.setPreviewStatus = (label, enabled = true) => renderExtensionStatus(root, {
+                window.setPreviewStatus = (label, enabled = true, type = 'summarizing') => renderExtensionStatus(root, {
                     enabled,
-                    operation: label ? { type: 'summarizing', label } : null,
+                    operation: label ? { type, label } : null,
                 });
                 const messages = load('records/chat-message-view.js', ['collectChatRangeMessages', 'renderChatMessage'], {
                     ...scope, isMessageAutoHiddenBySummarizer: () => false,
@@ -488,16 +488,34 @@ try {
         assert.equal(await summaryConfigBody.isVisible(), false, 'summary use settings can still be collapsed');
         const longStatus = '#129 ~ #187 요약 생성 중 · 자동 번역 3개 대기 중 · 이전 청크 저장 완료';
         const face = main.locator('.stsm-extension-status-face');
+        const title = main.locator('.stsm-app-title > span');
+        const tabPosition = () => main.locator('.stsm-tabs').evaluate(el => el.offsetTop);
+        const beforeWork = await tabPosition();
         assert.equal(await face.isVisible(), true);
         assert.equal(await face.innerText(), '◕‿◕');
         await page.evaluate(label => window.setPreviewStatus(label), longStatus);
-        assert.equal(await face.innerText(), '•̀ᴗ•́');
+        assert.equal(await face.innerText(), '•ᴗ•');
+        assert.equal(await title.isVisible(), false);
         const operation = main.locator('.stsm-extension-status-operation');
         assert.equal(await operation.innerText(), longStatus);
-        assert.equal(await operation.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), true);
+        assert.equal(await operation.getAttribute('title'), longStatus);
+        assert.equal(await operation.evaluate(el => {
+            const status = el.getBoundingClientRect();
+            const face = el.previousElementSibling.getBoundingClientRect();
+            const enabled = el.nextElementSibling.getBoundingClientRect();
+            return status.width > 0 && face.right <= status.left && status.right <= enabled.left
+                && el.scrollHeight <= el.clientHeight + 1;
+        }), true);
+        assert.equal(await tabPosition(), beforeWork, 'work status does not move the tabs');
+        await page.screenshot({ path: fileURLToPath(new URL(`working-header-${width}.png`, output)), animations: 'disabled' });
+        await page.evaluate(() => window.setPreviewStatus('번역 중', true, 'translating'));
+        assert.equal(await operation.innerText(), '번역 중');
+        assert.equal(await tabPosition(), beforeWork, 'translation status does not move the tabs');
         await page.evaluate(() => window.setPreviewStatus('', false));
         assert.equal(await face.innerText(), '－_－');
         await page.evaluate(() => window.setPreviewStatus(''));
+        assert.equal(await title.isVisible(), true);
+        assert.equal(await operation.isVisible(), false);
         const contents = page.locator('.stsm-section-navigation');
         await contents.locator('summary').click();
         await page.screenshot({ path: fileURLToPath(new URL(`contents-polish-${width}.png`, output)), fullPage: true });
@@ -772,7 +790,7 @@ try {
                     assert.equal(await hostPage.locator('.stsm-app-header').evaluate(el => {
                         const title = el.querySelector('h2');
                         const name = document.createRange();
-                        name.selectNode(title.lastChild);
+                        name.selectNodeContents(title.querySelector('span'));
                         const face = el.querySelector('.stsm-extension-status-face');
                         const state = el.querySelector('.stsm-extension-status-copy');
                         const actions = el.querySelector('.stsm-extension-status-actions');
