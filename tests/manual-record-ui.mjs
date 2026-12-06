@@ -491,12 +491,15 @@ try {
         const title = main.locator('.stsm-app-title > span');
         const tabPosition = () => main.locator('.stsm-tabs').evaluate(el => el.offsetTop);
         const beforeWork = await tabPosition();
-        assert.equal(await face.isVisible(), true);
-        assert.equal(await face.innerText(), '◕‿◕');
+        assert.equal(await face.isVisible(), false);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.evaluate(label => window.setPreviewStatus(label), longStatus);
+        assert.equal(await face.isVisible(), true);
         assert.equal(await face.innerText(), '•ᴗ•');
         assert.equal(await title.isVisible(), false);
         const operation = main.locator('.stsm-extension-status-operation');
+        const animationName = locator => locator.evaluate(el => getComputedStyle(el).animationName);
+        assert.equal(await animationName(operation), 'stsm-header-reveal');
         assert.equal(await operation.innerText(), longStatus);
         assert.equal(await operation.getAttribute('title'), longStatus);
         assert.equal(await operation.evaluate(el => {
@@ -512,8 +515,14 @@ try {
         assert.equal(await operation.innerText(), '번역 중');
         assert.equal(await tabPosition(), beforeWork, 'translation status does not move the tabs');
         await page.evaluate(() => window.setPreviewStatus('', false));
-        assert.equal(await face.innerText(), '－_－');
+        assert.equal(await face.isVisible(), false);
+        assert.equal(await animationName(title), 'stsm-header-reveal');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.evaluate(() => window.setPreviewStatus('번역 중', true, 'translating'));
+        assert.equal(await animationName(operation), 'none');
         await page.evaluate(() => window.setPreviewStatus(''));
+        assert.equal(await animationName(title), 'none');
+        await page.emulateMedia({ reducedMotion: null });
         assert.equal(await title.isVisible(), true);
         assert.equal(await operation.isVisible(), false);
         const contents = page.locator('.stsm-section-navigation');
@@ -786,19 +795,17 @@ try {
                 }), true);
                 await checkCompactActions(afterLast, { max: 28 });
                 const checkHeaderFace = async () => {
-                    assert.equal(await hostPage.locator('.stsm-extension-status-face').isVisible(), true);
+                    assert.equal(await hostPage.locator('.stsm-extension-status-face').isVisible(), false);
                     assert.equal(await hostPage.locator('.stsm-app-header').evaluate(el => {
                         const title = el.querySelector('h2');
                         const name = document.createRange();
                         name.selectNodeContents(title.querySelector('span'));
-                        const face = el.querySelector('.stsm-extension-status-face');
                         const state = el.querySelector('.stsm-extension-status-copy');
                         const actions = el.querySelector('.stsm-extension-status-actions');
                         return name.getClientRects().length === 1
-                            && name.getBoundingClientRect().right < face.getBoundingClientRect().left
-                            && face.getBoundingClientRect().right < state.getBoundingClientRect().left
+                            && name.getBoundingClientRect().right < state.getBoundingClientRect().left
                             && state.getBoundingClientRect().right < actions.getBoundingClientRect().left;
-                    }), true, 'the title, face, status and controls fit without overlap');
+                    }), true, 'the title, status and controls fit without overlap');
                 };
                 await checkHeaderFace();
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-host-theme-${width}.png`, output)), animations: 'disabled' });

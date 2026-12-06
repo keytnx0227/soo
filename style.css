@@ -5222,6 +5222,11 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     }
 }
 
+@keyframes stsm-header-reveal {
+    from { opacity: 0; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
 /* The ST option uses the shared layout without the custom appearance. */
 :where(:root:not([data-stsm-theme="legacy"])) {
 /* Extension surfaces own their palette, including dialogs mounted by the host. */
@@ -5358,7 +5363,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 .stsm-app-header .stsm-extension-status {
     min-width: 0;
     max-width: 100%;
-    grid-template-columns: 28px max-content auto;
+    grid-template-columns: max-content auto;
     padding: 2px 0;
     gap: 7px;
     border: 0;
@@ -5366,11 +5371,13 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     font-size: 12px;
 }
 .stsm-app-header .stsm-extension-status-face {
+    display: none;
     min-width: 0;
     color: var(--stsm-muted);
     font-size: 12px;
 }
 .stsm-app-header .stsm-extension-status-working .stsm-extension-status-face {
+    display: block;
     color: var(--stsm-accent);
 }
 .stsm-app-header:has(.stsm-extension-status-working) {
@@ -5384,6 +5391,12 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 }
 .stsm-extension-status-operation { color: var(--stsm-muted); opacity: 1; }
 .stsm-app-header .stsm-extension-status-operation[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .stsm-app-header .stsm-app-title > span,
+    .stsm-app-header .stsm-extension-status-working :is(.stsm-extension-status-face, .stsm-extension-status-operation) {
+        animation: stsm-header-reveal 140ms ease-out;
+    }
+}
 .stsm-app-header #stsm-error-toggle { width: 28px; min-width: 28px; min-height: 26px; margin: 0; }
 .stsm-app-header #stsm-error-toggle:not(.stsm-error-unread) { border-color: transparent; background: transparent; }
 .stsm-icon-control {
