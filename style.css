@@ -5390,6 +5390,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
     grid-template-columns: 28px minmax(0, 1fr) max-content auto;
 }
 .stsm-extension-status-operation { color: var(--stsm-muted); opacity: 1; }
+.stsm-app-header .stsm-extension-status-operation { font-weight: 650; }
 .stsm-app-header .stsm-extension-status-operation[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) {
     .stsm-app-header .stsm-app-title > span,

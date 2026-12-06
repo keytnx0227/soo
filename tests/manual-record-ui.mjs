@@ -498,6 +498,7 @@ try {
         assert.equal(await face.innerText(), '•ᴗ•');
         assert.equal(await title.isVisible(), false);
         const operation = main.locator('.stsm-extension-status-operation');
+        assert.equal(await operation.evaluate(el => getComputedStyle(el).fontWeight), '650');
         const animationName = locator => locator.evaluate(el => getComputedStyle(el).animationName);
         assert.equal(await animationName(operation), 'stsm-header-reveal');
         assert.equal(await operation.innerText(), longStatus);
