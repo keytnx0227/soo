@@ -328,8 +328,9 @@ try {
                 }).renderCompressionTemplateSettings(root);
                 const previewBlocks = [
                     { kind: 'records', name: '시간순 요약 레코드', prefix: '# Story',
-                        entries: ['[#0-9 | Garden] First fixture meeting\n- They met again [x].\nContinuity:\n- A keeps the old promise.\nQuotes:\n- A: "I will stay."',
-                            'A long line from the combined summary.\n'.repeat(120).trimEnd()] },
+                        entries: ['<Summary range="#0 ~ #9">\n[#0-9 | Garden] First fixture meeting\n- They met again [x].\nContinuity:\n- A keeps the old promise.\nQuotes:\n- A: "I will stay."\n</Summary>',
+                            '<Summary range="#supplement ~ #supplement">\nSupplement\nAn extra note.\n</Summary>',
+                            '<Summary range="#10 ~ #14">\n' + 'A long line from the combined summary.\n'.repeat(120) + '</Summary>'] },
                     { kind: 'people', name: '인물 도감', prefix: '# People', entries: ['## Rowan\n- role: FIXTURE [x] <b>literal</b>'] },
                 ];
                 const tokenFixture = {
@@ -1320,7 +1321,15 @@ try {
         assert.deepEqual(await headings.allTextContents(), ['시간순 요약 레코드', '인물 도감']);
         assert.equal(await headings.evaluateAll(items => new Set(items.map(el => getComputedStyle(el).borderInlineStartColor)).size), 2);
         assert.equal(await previewBody.locator('[data-kind="people"] mark').innerText(), 'FIXTURE');
-        assert.equal(await previewBody.locator('.stsm-summary-reading-range').innerText(), '#0-9 | Garden');
+        const recordCards = previewBody.locator('[data-kind="records"] > article');
+        assert.equal(await recordCards.count(), 3, 'every actual record gets a separate card');
+        assert.deepEqual(await recordCards.locator('.stsm-summary-reading-range').allInnerTexts(), ['#0-9 | Garden', 'Supplement', '#10 ~ #14']);
+        assert.doesNotMatch(await previewBody.innerText(), /<\/?Summary/);
+        assert.equal(await recordCards.evaluateAll(cards => {
+            const [first, second] = cards;
+            return getComputedStyle(first).backgroundColor !== 'rgba(0, 0, 0, 0)'
+                && second.getBoundingClientRect().top > first.getBoundingClientRect().bottom;
+        }), true, 'the cards have their own surfaces and a visible gap');
         assert.equal(await previewBody.locator('.stsm-summary-reading-record-title > strong').innerText(), 'First fixture meeting');
         assert.equal(await previewBody.locator('[data-kind="records"] ul > li').first().innerText(), 'They met again [x].');
         assert.equal(await previewBody.locator('blockquote').innerText(), 'A: "I will stay."');
@@ -1334,6 +1343,9 @@ try {
         assert.equal(await page.evaluate(() => window.copiedTokenPreview), original);
         await query.fill('##');
         assert.equal(await previewBody.locator('.stsm-summary-reading-match').innerText(), 'Rowan');
+        await query.fill('</Summary>');
+        assert.equal(await searchStatus.innerText(), '1 / 3');
+        assert.equal(await recordCards.first().evaluate(el => el.classList.contains('stsm-summary-reading-match')), true);
         await query.fill('missing');
         assert.equal(await searchStatus.innerText(), '결과 없음');
         assert.equal(await tokenPreview.getByRole('button', { name: '다음 결과' }).isDisabled(), true);

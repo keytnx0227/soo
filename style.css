@@ -3789,8 +3789,12 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
-.stsm-summary-reading-entry + .stsm-summary-reading-entry {
-    border-block-start: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+.stsm-summary-reading-entry {
+    min-width: 0;
+    margin: 8px 0 0;
+    padding: 10px 11px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--stsm-preview-section-color) 9%, var(--stsm-theme-card, var(--stsm-bg, transparent)));
 }
 .stsm-summary-reading-boundary {
     color: var(--stsm-muted, inherit);

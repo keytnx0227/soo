@@ -15,12 +15,12 @@ export function createSummaryReadingView(blocks) {
         const heading = document.createElement('h3');
         heading.textContent = block.name;
         section.append(heading);
-        const addPart = (text, kind) => {
+        const addPart = (text, kind, label) => {
             if (!text) return;
             if (lines.length) offset += 2; // Blocks and entries use the same double newline separator.
-            const element = document.createElement('div');
+            const element = document.createElement(kind === 'entry' ? 'article' : 'div');
             element.className = `stsm-summary-reading-${kind}`;
-            renderReadingPart(element, text, block.kind, kind, (parent, line, index) => {
+            const trackLine = (parent, line, index) => {
                 lines.push({ element: parent, start: offset + index, end: offset + index + line.length });
                 return (value, column = 0, className = '', tag = 'span') => {
                     if (!value) return;
@@ -31,12 +31,33 @@ export function createSummaryReadingView(blocks) {
                     const start = offset + index + column;
                     parts.push({ element: child, text: value, start, end: start + value.length });
                 };
-            });
+            };
+            const isRecord = block.kind === 'records' && kind === 'entry';
+            const wrapper = isRecord ? splitSummaryWrapper(text) : null;
+            const body = wrapper?.body ?? text;
+            const hasRange = isRecord && matchRecordRange(body.split('\n', 1)[0].trim());
+            if (wrapper && hasRange) trackLine(element, wrapper.open, 0);
+            if (isRecord && !hasRange && (wrapper || label)) {
+                const header = document.createElement('div');
+                header.className = 'stsm-summary-reading-record-title';
+                element.append(header);
+                if (wrapper) {
+                    trackLine(header, wrapper.open, 0)(wrapper.range, wrapper.rangeIndex, 'stsm-summary-reading-range');
+                } else {
+                    const range = document.createElement('span');
+                    range.className = 'stsm-summary-reading-range';
+                    range.textContent = label;
+                    header.append(range);
+                }
+            }
+            renderReadingPart(element, body, block.kind, kind,
+                (parent, line, index) => trackLine(parent, line, index + (wrapper?.bodyStart ?? 0)));
+            if (wrapper) trackLine(element, wrapper.close, wrapper.closeStart);
             offset += text.length;
             section.append(element);
         };
         addPart(block.prefix, 'boundary');
-        for (const entry of block.entries) addPart(entry, 'entry');
+        block.entries.forEach((entry, index) => addPart(entry, 'entry', block.entryLabels?.[index]));
         addPart(block.suffix, 'boundary');
         sections.push(section);
         root.append(section);
@@ -68,6 +89,25 @@ export function createSummaryReadingView(blocks) {
     }
 
     return { root, sections, highlight };
+}
+
+function splitSummaryWrapper(text) {
+    const open = text.match(/^<Summary[\t ]+range=("|')([^\r\n]+?)\1[\t ]*>[\t ]*\r?\n/i);
+    const close = text.match(/[\t ]*<\/Summary>[\t ]*$/i);
+    if (!open || !close || close.index < open[0].length) return null;
+    return {
+        open: open[0],
+        range: open[2],
+        rangeIndex: open[0].indexOf(open[1]) + 1,
+        body: text.slice(open[0].length, close.index),
+        bodyStart: open[0].length,
+        close: close[0],
+        closeStart: close.index,
+    };
+}
+
+function matchRecordRange(line) {
+    return line.match(/^(?:#{1,6}\s+)?(?:\[((?:#\d+\s*(?:-|~)\s*#?\d+|Supplement)[^\]]*)\]|(#\d+\s*~\s*#\d+|Supplement))(?:\s+(?:-\s+)?(.*))?$/i);
 }
 
 function renderReadingPart(container, text, blockKind, partKind, trackLine) {
@@ -103,7 +143,7 @@ function renderReadingPart(container, text, blockKind, partKind, trackLine) {
             trackLine(add(container, 'div', 'stsm-summary-reading-code'), raw, start)(line);
             continue;
         }
-        const range = blockKind === 'records' && line.match(/^(?:#{1,6}\s+)?(?:\[((?:#\d+\s*(?:-|~)\s*#?\d+|Supplement)[^\]]*)\]|(#\d+\s*~\s*#\d+|Supplement))(?:\s+(?:-\s+)?(.*))?$/i);
+        const range = blockKind === 'records' && matchRecordRange(line);
         const sectionTitle = line.match(/^\s*(?:[-*+]\s+)?(Quotes|Key dialogue|Emotions?|Continuity(?: changes)?|Plot|주요 대사|감정|연속성 변화|플롯):\s*$/i);
         const heading = line.match(/^\s*#{1,6}\s+(.+)$/);
         const bullet = line.match(/^(\s*)([-*+]|\d{1,6}[.)])\s+(\S.*)$/);

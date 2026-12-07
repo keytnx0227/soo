@@ -45,6 +45,7 @@ export function composeAtomicContext(sourceBlocks, budget, countTokens, { countS
         ...(includePreviewBlocks ? {
             previewBlocks: workingBlocks.filter(block => block.enabled && block.units.length).map(block => ({
                 kind: block.kind, name: block.name, ...getBlockParts(block),
+                entryLabels: block.units.filter(unit => unit.content).map(unit => unit.label),
             })).filter(block => block.prefix || block.entries.length || block.suffix),
         } : {}),
         budget,
