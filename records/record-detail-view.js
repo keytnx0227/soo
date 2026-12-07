@@ -116,16 +116,7 @@ function bindDetailEdit(content, recordId) {
         button.disabled = true;
         try {
             if (SillyTavern.getContext().chatMetadata !== owner) throw new Error('채팅이 바뀌었습니다. 상세 화면을 다시 열어주세요.');
-            const record = getSummaryRecord(recordId);
-            if (!record) throw new Error('수정할 레코드를 찾지 못했습니다.');
-            let updated;
-            if (record.type === 'compressed' && record.compression?.data && !record.contentEdited) {
-                updated = await openStructuredCompressionEditor(recordId);
-            } else if (record.type === 'summary' && record.structuredSummary?.data) {
-                updated = await openStructuredSummaryEditor(recordId);
-            } else {
-                updated = await editDetailText(record, owner);
-            }
+            const updated = await openSummaryRecordEditor(recordId);
             if (updated) {
                 content.querySelector('.stsm-record-detail-summary').textContent = updated.content;
                 toastr.success('레코드를 수정했습니다.');
@@ -133,6 +124,17 @@ function bindDetailEdit(content, recordId) {
         } catch (error) { toastr.error(error.message || '레코드 수정에 실패했습니다.'); }
         finally { button.disabled = false; }
     });
+}
+
+export async function openSummaryRecordEditor(recordId) {
+    const owner = SillyTavern.getContext().chatMetadata;
+    const record = getSummaryRecord(recordId);
+    if (!record) throw new Error('수정할 요약 기록을 찾지 못했습니다.');
+    if (record.type === 'compressed' && record.compression?.data && !record.contentEdited) {
+        return openStructuredCompressionEditor(recordId);
+    }
+    if (record.type === 'summary' && record.structuredSummary?.data) return openStructuredSummaryEditor(recordId);
+    return editDetailText(record, owner);
 }
 
 async function editDetailText(record, owner) {

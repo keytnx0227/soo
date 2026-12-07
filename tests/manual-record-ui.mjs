@@ -13,6 +13,7 @@ for (const name of [
     'records/structured-editor-order.js', 'records/structured-summary-editor.js', 'records/records-view.js',
     'records/summary-combined-reading-view.js',
     'records/range-deletion-view.js',
+    'records/summary-audit.js', 'records/summary-audit-view.js',
     'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'memory/atlas-editor.js', 'ui/popup-template.js',
     'ui/legacy-popup-layout.js', 'ui/appearance.js',
     'summary/compression-view.js',
@@ -124,11 +125,13 @@ try {
             .menu_button:where([data-atlas-add]) { width: 30px; }
             .stsm-atlas-review-history-delete { width: 30px; }
             .test-popup { position: static; max-width: none; width: min(100%, 780px); margin: 0 auto; padding: 10px; background: #fafafa; border: 1px solid #ccc; }
-            .test-popup:has(.stsm-summary-combined-preview), .test-popup:has(.stsm-summary-combined-preview) .popup-body {
+            .test-popup:not([hidden]):has(:is(.stsm-summary-combined-preview, .stsm-summary-audit)),
+            .test-popup:has(:is(.stsm-summary-combined-preview, .stsm-summary-audit)) .popup-body {
                 display: flex;
                 flex-direction: column;
             }
             .test-popup:has(.stsm-summary-combined-preview) .popup-body { flex: 1; overflow: hidden; }
+            .test-popup:has(.stsm-summary-audit) .popup-body { height: min(72dvh, 660px); }
             button { font:inherit; } textarea { resize:vertical; } [hidden] { display:none; }
         ` });
         await page.addStyleTag({ content: css });
@@ -331,7 +334,8 @@ try {
                     { kind: 'records', name: '시간순 요약 레코드', prefix: '# Story',
                         entries: ['<Summary range="#0 ~ #9">\n[#0-9 | Garden] First fixture meeting\n- They met again [x].\nContinuity:\n- A keeps the old promise.\nQuotes:\n- A: "I will stay."\n</Summary>',
                             '<Summary range="#supplement ~ #supplement">\nSupplement\nAn extra note.\n</Summary>',
-                            '<Summary range="#10 ~ #14">\n' + 'A long line from the combined summary.\n'.repeat(120) + '</Summary>'] },
+                            '<Summary range="#10 ~ #14">\n' + 'A long line from the combined summary.\n'.repeat(120) + '</Summary>'],
+                        entryIds: ['preview-audit-first', 'preview-audit-supplement', 'compact:parent:child'], entryLabels: ['#0 ~ #9', '보충 기억', '#10 ~ #14'] },
                     { kind: 'people', name: '인물 도감', prefix: '# People', entries: ['## Rowan\n- role: FIXTURE [x] <b>literal</b>'] },
                 ];
                 const tokenFixture = {
@@ -348,6 +352,25 @@ try {
                         },
                     }],
                 };
+                const auditOwner = { store: {} };
+                const auditScope = {
+                    ...scope, getGenerationOwner: () => auditOwner, checkGenerationOwner() {},
+                    getStringHash: value => value.length,
+                    SillyTavern: { getContext: () => ({ chatId: 'audit-fixture', saveMetadata: async () => {} }) },
+                    getSummaryRecordIndex: () => [{ id: 'preview-audit-first' }, { id: 'preview-audit-supplement' }],
+                    buildSummaryContextDetails: () => tokenFixture,
+                    openSummaryRecordEditor: async id => { window.auditEditedRecord = id; },
+                    beginOperation: () => Symbol(), endOperation() {},
+                    generateSummary: async prompt => {
+                        window.auditPrompt = prompt;
+                        if (window.failAudit) throw new Error('Mock audit failed');
+                        return '중복된 부분은 줄일 수 있어요. [R1] <b>literal</b> [R999]';
+                    },
+                };
+                Object.assign(auditScope, load('records/summary-audit.js', [
+                    'buildAuditRequest', 'createAuditConversation', 'deleteAuditConversation', 'readAuditConversations', 'saveAuditConversation',
+                ], auditScope));
+                const { openSummaryAudit } = load('records/summary-audit-view.js', ['openSummaryAudit'], auditScope);
                 const { renderSummaryRecord, renderSummaryContextTokenUsage, showSummaryContextPreview } = load('records/records-view.js',
                     ['renderSummaryRecord', 'renderSummaryContextTokenUsage', 'showSummaryContextPreview'], {
                     ...scope, renderRecordMemoryUpdateBadge: () => '', renderRecordTagSummary: () => '',
@@ -355,6 +378,7 @@ try {
                     renderLongTermRetrievalPreview: () => '',
                     copyText: async text => { window.copiedTokenPreview = text; },
                     ...load('records/summary-combined-reading-view.js', ['createSummaryReadingView']),
+                    openSummaryAudit,
                 });
                 window.renderRecordTokenFixture = () => renderSummaryContextTokenUsage(root, tokenFixture);
                 window.openTokenPreviewFixture = () => { void showSummaryContextPreview(); };
@@ -1394,6 +1418,46 @@ try {
         assert.equal(await toc.isVisible(), false);
         assert.equal(await previewBody.textContent(), original);
         assert.equal(await previewBody.locator('b').count(), 0, 'summary markup remains literal');
+        await tokenPreview.getByRole('button', { name: 'AI로 점검' }).click();
+        const audit = page.locator('.stsm-summary-audit');
+        const auditQuestion = audit.getByRole('textbox', { name: '합본 점검 질문' });
+        const auditMessages = audit.locator('.stsm-memory-message');
+        const archive = audit.getByRole('combobox', { name: '저장한 점검 대화' });
+        await audit.getByRole('button', { name: '점검하기' }).click();
+        const editShortcut = audit.getByRole('button', { name: '#0 ~ #9 레코드 수정' });
+        await editShortcut.waitFor();
+        assert.equal(await auditMessages.count(), 2);
+        assert.equal(await audit.locator('[data-audit-reference]').count(), 1, 'only references from the current summary can open an editor');
+        assert.equal(await audit.locator('.stsm-memory-messages b').count(), 0);
+        assert.match(await page.evaluate(() => window.auditPrompt), /"reference":"R1","text":"<Summary range/);
+        await editShortcut.click();
+        assert.equal(await page.evaluate(() => window.auditEditedRecord), 'preview-audit-first');
+        const auditId = await archive.inputValue();
+        assert.ok(auditId);
+        await audit.getByRole('button', { name: '대화 고정', exact: true }).click();
+        await audit.locator('optgroup[label="고정"] option').waitFor({ state: 'attached' });
+        await auditQuestion.fill('주요 대사는 남겨줘.');
+        await page.evaluate(() => { window.failAudit = true; });
+        await audit.getByRole('button', { name: '질문하기' }).click();
+        await audit.getByText('Mock audit failed').waitFor();
+        assert.equal(await auditMessages.count(), 2);
+        assert.equal(await auditQuestion.inputValue(), '주요 대사는 남겨줘.');
+        await page.evaluate(() => { window.failAudit = false; });
+        await audit.getByRole('button', { name: '질문하기' }).click();
+        await auditMessages.nth(3).waitFor();
+        assert.match(await page.evaluate(() => window.auditPrompt), /# Recent audit conversation[\s\S]+중복된 부분은 줄일 수 있어요[\s\S]+주요 대사는 남겨줘/);
+        await page.screenshot({ path: fileURLToPath(new URL(`summary-audit-${width}.png`, output)), animations: 'disabled' });
+        const auditPopup = page.locator('.test-popup:has(.stsm-summary-audit)');
+        await auditPopup.locator('.test-submit').click();
+        await tokenPreview.getByRole('button', { name: 'AI로 점검' }).click();
+        await auditMessages.nth(3).waitFor();
+        assert.equal(await archive.inputValue(), auditId);
+        assert.equal(await audit.getByRole('button', { name: '대화 고정 해제' }).getAttribute('aria-pressed'), 'true');
+        await audit.getByRole('button', { name: '대화 삭제' }).click();
+        await page.locator('.test-popup:not([hidden]) .test-submit').click();
+        await auditMessages.first().waitFor({ state: 'detached' });
+        assert.equal(await archive.locator('option').count(), 1);
+        await auditPopup.locator('.test-submit').click();
         await page.locator('.test-popup:has(.stsm-prompt-preview) .test-submit').click();
         await main.getByRole('tab', { name: '요약 설정' }).click();
         await contents.locator('summary').click();

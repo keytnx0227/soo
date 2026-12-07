@@ -27,6 +27,7 @@ import { renderRecordSearchControls } from '../ui/popup-template.js';
 import { renderLongTermRetrievalPreview } from '../memory/long-term-retrieval-view.js';
 import { openMemoryConversation } from '../memory/conversation-view.js';
 import { createSummaryReadingView } from './summary-combined-reading-view.js';
+import { openSummaryAudit } from './summary-audit-view.js';
 
 export function bindRecordsView(root, bindRecordEvents, initialContextDetails = null) {
     root.querySelector('#stsm-memory-conversation').addEventListener('click', () => {
@@ -470,7 +471,10 @@ async function showSummaryContextPreview() {
             ? '활성화된 블록에 전송할 요약 또는 도감 항목이 없습니다.'
             : '요약 확장이 꺼져 있어 매크로 결과가 비어 있습니다.';
         content.innerHTML = `
-            <div class="stsm-section-title">{{sumiSummary}} 미리보기</div>
+            <div class="stsm-summary-combined-heading">
+                <span class="stsm-section-title">{{sumiSummary}} 미리보기</span>
+                <div class="stsm-summary-combined-actions"></div>
+            </div>
             ${renderTokenUsageBar({
                 label: '요약 합본',
                 blocks: details.blocks || [],
@@ -541,6 +545,11 @@ async function showSummaryContextPreview() {
         if (details.content) bindSummaryPreviewActions(content, details.content, readingBlocks);
     }
 
+    const actions = content.querySelector('.stsm-summary-combined-actions');
+    actions.insertAdjacentHTML('beforeend', renderIconButton('preview-audit', 'fa-wand-magic-sparkles', 'AI로 점검'));
+    actions.querySelector('.stsm-record-preview-audit').addEventListener('click', () => {
+        openSummaryAudit().catch(error => toastr.error(error.message || '합본 점검을 열지 못했습니다.'));
+    });
     bindRecordSectionBreakdown(content, details.blocks);
     await new Popup(content, POPUP_TYPE.TEXT, '', {
         okButton: '닫기',
