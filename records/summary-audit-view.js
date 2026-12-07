@@ -31,7 +31,13 @@ async function showSummaryAudit(owner) {
     root.innerHTML = `
         <header><strong>합본 AI 점검</strong></header>
         <div class="stsm-summary-audit-archive">
-            <select class="text_pole" data-audit-archive aria-label="저장한 점검 대화"></select>
+            <button type="button" class="menu_button stsm-summary-audit-picker" data-audit-archive
+                aria-label="저장한 점검 대화" aria-describedby="stsm-audit-current-title" aria-expanded="false">
+                <i class="fa-solid fa-thumbtack" data-audit-current-pin aria-hidden="true" hidden></i>
+                <span id="stsm-audit-current-title" data-audit-title></span>
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+            </button>
+            <nav class="stsm-summary-audit-menu" data-audit-menu aria-label="점검 대화 목록" hidden></nav>
             <button type="button" class="menu_button menu_button_icon" data-audit-pin title="대화 고정" aria-label="대화 고정" aria-pressed="false">
                 <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
             </button>
@@ -46,7 +52,9 @@ async function showSummaryAudit(owner) {
             <i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>점검하기</span>
         </button></footer>`;
     const $ = selector => root.querySelector(selector);
-    const list = $('[data-audit-archive]');
+    const archiveBar = $('.stsm-summary-audit-archive');
+    const picker = $('[data-audit-archive]');
+    const menu = $('[data-audit-menu]');
     const pin = $('[data-audit-pin]');
     const remove = $('[data-audit-delete]');
     const messages = $('.stsm-memory-messages');
@@ -54,24 +62,37 @@ async function showSummaryAudit(owner) {
     const send = $('[data-audit-send]');
     const status = $('[data-status]');
 
-    const renderArchive = () => {
-        list.replaceChildren(new Option('새 점검 대화', ''));
-        for (const [pinned, title] of [[true, '고정'], [false, '최근']]) {
-            const group = document.createElement('optgroup');
-            group.label = title;
-            for (const item of [...archive].reverse().filter(item => Boolean(item.pinned) === pinned)) {
-                const label = item.turns[0]?.text || '합본 점검';
-                group.append(new Option(label.length > 46 ? `${label.slice(0, 45)}…` : label, item.id));
-            }
-            if (group.children.length) list.append(group);
+    const setMenuOpen = (open, focus = false) => {
+        menu.hidden = !open;
+        picker.setAttribute('aria-expanded', String(open));
+        if (focus) {
+            if (open) (menu.querySelector('[aria-current="true"]') || menu.querySelector('button'))?.focus();
+            else picker.focus();
         }
+    };
+    const getTitle = item => item?.turns[0]?.text || '새 점검 대화';
+    const renderArchive = () => {
         const saved = archive.find(item => item.id === session.id);
-        list.value = saved?.id || '';
+        picker.querySelector('[data-audit-title]').textContent = getTitle(saved);
+        picker.querySelector('[data-audit-current-pin]').hidden = !saved?.pinned;
+        menu.replaceChildren(createArchiveRow(null, getTitle(null), !saved));
+        for (const [pinned, title] of [[true, '고정'], [false, '최근']]) {
+            const sessions = [...archive].reverse().filter(item => Boolean(item.pinned) === pinned);
+            if (!sessions.length) continue;
+            const group = document.createElement('section');
+            group.dataset.auditGroup = pinned ? 'pinned' : 'recent';
+            const heading = document.createElement('strong');
+            heading.textContent = title;
+            group.append(heading);
+            for (const item of sessions) group.append(createArchiveRow(item, getTitle(item), item.id === saved?.id));
+            menu.append(group);
+        }
         pin.setAttribute('aria-pressed', String(Boolean(saved?.pinned)));
         pin.title = saved?.pinned ? '대화 고정 해제' : '대화 고정';
         pin.setAttribute('aria-label', pin.title);
         pin.disabled = remove.disabled = busy || !saved;
-        list.disabled = input.disabled = busy;
+        picker.disabled = input.disabled = busy;
+        if (busy) setMenuOpen(false);
     };
     const renderSend = () => {
         send.disabled = busy || (session.turns.length > 0 && !input.value.trim());
@@ -148,12 +169,43 @@ async function showSummaryAudit(owner) {
         pending = task().finally(() => { pending = null; });
     };
 
-    list.addEventListener('change', () => {
-        const saved = archive.find(item => item.id === list.value);
+    picker.addEventListener('click', () => setMenuOpen(menu.hidden, menu.hidden));
+    menu.addEventListener('click', event => {
+        const option = event.target.closest('[data-audit-session]');
+        if (!option || busy) return;
+        const saved = archive.find(item => item.id === option.dataset.auditSession);
+        setMenuOpen(false, true);
+        if (saved?.id === session.id || (!saved && !session.turns.length)) return;
         session = saved ? structuredClone(saved) : createAuditConversation();
         input.value = '';
         status.textContent = '';
         render();
+    });
+    archiveBar.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !menu.hidden) {
+            event.preventDefault();
+            event.stopPropagation();
+            setMenuOpen(false, true);
+        } else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key) && !busy) {
+            if (menu.hidden && !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+            event.preventDefault();
+            if (menu.hidden) {
+                setMenuOpen(true, true);
+                return;
+            }
+            const rows = [...menu.querySelectorAll('button')];
+            const index = rows.indexOf(document.activeElement);
+            const step = event.key === 'ArrowUp' ? -1 : 1;
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1
+                : index < 0 ? (step > 0 ? 0 : rows.length - 1) : (index + step + rows.length) % rows.length;
+            rows[next]?.focus();
+        }
+    });
+    root.addEventListener('pointerdown', event => {
+        if (!menu.hidden && !archiveBar.contains(event.target)) setMenuOpen(false);
+    });
+    archiveBar.addEventListener('focusout', event => {
+        if (!menu.hidden && event.relatedTarget && !archiveBar.contains(event.relatedTarget)) setMenuOpen(false);
     });
     pin.addEventListener('click', () => startTask(() => changeArchive(async () => {
         const next = { ...session, pinned: !session.pinned };
@@ -186,6 +238,26 @@ async function showSummaryAudit(owner) {
     render();
     await new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true, large: true, allowVerticalScrolling: true }).show();
     await pending;
+}
+
+function createArchiveRow(item, title, current) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'menu_button stsm-summary-audit-option';
+    button.dataset.auditSession = item?.id || '';
+    if (current) button.setAttribute('aria-current', 'true');
+    const icon = document.createElement('i');
+    icon.className = `fa-solid ${item ? item.pinned ? 'fa-thumbtack' : 'fa-message' : 'fa-plus'}`;
+    icon.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.textContent = title;
+    label.title = title;
+    const check = document.createElement('i');
+    check.className = 'fa-solid fa-check';
+    check.setAttribute('aria-hidden', 'true');
+    check.hidden = !current;
+    button.append(icon, label, check);
+    return button;
 }
 
 function renderAuditTurn(turn, references) {

@@ -3963,6 +3963,7 @@
 .stsm-memory-chat [data-recalculate] { min-width: 32px; width: 32px; height: 32px; padding: 0; }
 .stsm-memory-chat [data-status] { font-size: 0.85em; overflow-wrap: anywhere; }
 .stsm-summary-audit-archive {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 28px 28px;
     align-items: center;
@@ -3984,7 +3985,7 @@
     max-width: 92%;
     background: color-mix(in srgb, var(--stsm-accent-soft, var(--black10a)) 55%, var(--stsm-surface, transparent));
 }
-.stsm-summary-audit-archive .menu_button {
+.stsm-summary-audit-archive > .menu_button:not(.stsm-summary-audit-picker) {
     --stsm-action-width: 28px;
     --stsm-action-height: 28px;
     --stsm-action-padding: 0;
@@ -3992,6 +3993,68 @@
     height: 28px;
     padding: 0;
     margin: 0;
+}
+.stsm-summary-audit-archive .stsm-summary-audit-picker {
+    --stsm-action-width: 100%;
+    --stsm-action-height: 32px;
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+.stsm-summary-audit-picker > span,
+.stsm-summary-audit-menu .stsm-summary-audit-option > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.stsm-summary-audit-picker > i:last-child { margin-inline-start: auto; }
+.stsm-summary-audit-menu {
+    position: absolute;
+    z-index: 3;
+    inset: calc(100% + 5px) 0 auto;
+    display: grid;
+    gap: 4px;
+    max-height: min(50dvh, 360px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 5px;
+    border: 1px solid var(--stsm-line, var(--SmartThemeBorderColor));
+    border-radius: 8px;
+    background: var(--stsm-surface, var(--SmartThemeBlurTintColor, Canvas));
+    box-shadow: 0 5px 16px rgb(0 0 0 / 16%);
+}
+.stsm-summary-audit-menu section { display: grid; gap: 3px; min-width: 0; }
+.stsm-summary-audit-menu section > strong {
+    padding: 4px 8px 0;
+    font-size: 11px;
+    color: var(--stsm-muted, var(--SmartThemeBodyColor));
+}
+.stsm-summary-audit-menu .stsm-summary-audit-option {
+    --stsm-action-width: 100%;
+    --stsm-action-height: 32px;
+    --stsm-action-padding: 5px 8px;
+    --stsm-control-bg: transparent;
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) 14px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    text-align: start;
+    text-shadow: none;
+}
+.stsm-summary-audit-menu .stsm-summary-audit-option:is([aria-current="true"], :hover, :focus-visible) {
+    --stsm-control-bg: var(--stsm-accent-soft);
+    background: var(--stsm-accent-soft, var(--black10a));
+}
+.stsm-summary-audit-menu .stsm-summary-audit-option > i {
+    color: var(--stsm-muted, var(--SmartThemeBodyColor));
+}
+.stsm-summary-audit-menu [data-audit-group="pinned"] .stsm-summary-audit-option > i:first-child,
+.stsm-summary-audit-picker [data-audit-current-pin] {
+    color: var(--stsm-accent, var(--SmartThemeQuoteColor));
 }
 .stsm-summary-audit-archive [aria-pressed="true"] {
     --stsm-control-bg: var(--stsm-accent-soft);
