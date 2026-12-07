@@ -266,6 +266,76 @@ test('final rendering contains only names, knowledge and impression, and remains
     assert.equal(trimmed.omittedUnits[0].kind, 'perceptions');
 });
 
+test('additional atlas limits survive settings backup and older settings stay unlimited', async () => {
+    const context = { extensionSettings: {} };
+    const events = [];
+    let saves = 0;
+    const scope = await load('../core/settings.js', { ...format, ...templates, ...compression, structuredClone,
+        createId: () => 'test-id', normalizePromptScope: scope => scope || { type: 'global' },
+        SillyTavern: { getContext: () => context }, saveSettingsDebounced: () => saves++,
+        saveSillyTavernSettings: async () => { saves++; },
+        CustomEvent: class { constructor(type) { this.type = type; } },
+        window: { dispatchEvent: event => events.push(event.type) },
+    });
+    const old = scope.getSettingsSnapshot();
+    delete old.summarization.atlasInjectionMaxTokens;
+    old.summarization.eventInjectionMaxTokens = 1670;
+    old.summarization.personRetrieval.maxTokens = 1230;
+    old.summarization.worldRetrieval.maxTokens = 980;
+    const restored = await scope.replaceSettingsFromBackup(old);
+    assert.deepEqual(restored.summarization.atlasInjectionMaxTokens, { commitments: null, items: null, perceptions: null });
+    scope.setSummarizationSettings({ atlasInjectionMaxTokens: { commitments: '200001', items: '', perceptions: '23' } });
+    const snapshot = JSON.parse(JSON.stringify(scope.getSettingsSnapshot()));
+    assert.deepEqual(snapshot.summarization.atlasInjectionMaxTokens, { commitments: 200000, items: null, perceptions: 23 });
+    assert.deepEqual(events, ['stsm:injection-settings-changed']);
+    const imported = await scope.replaceSettingsFromBackup(snapshot);
+    assert.deepEqual(imported.summarization.atlasInjectionMaxTokens, snapshot.summarization.atlasInjectionMaxTokens);
+    assert.equal(imported.summarization.eventInjectionMaxTokens, 1670);
+    assert.equal(imported.summarization.personRetrieval.maxTokens, 1230);
+    assert.equal(imported.summarization.worldRetrieval.maxTokens, 980);
+    assert.equal(saves, 3);
+});
+
+test('item, commitment and perception injection caps are independent and still obey the overall cap', async () => {
+    const settings = { summarization: {
+        contextBlocks: [
+            { kind: 'items', entryTemplate: '{{sumiItemName}}' },
+            { kind: 'commitments', entryTemplate: '{{sumiCommitmentTitle}}' },
+            { kind: 'perceptions', entryTemplate: '{{sumiPerceptionSubject}}' },
+        ].map(block => ({ ...block, name: block.kind, enabled: true, prefixTemplate: '#' })),
+        atlasInjectionMaxTokens: { items: 5, commitments: 6, perceptions: 5 },
+        personRetrieval: {}, worldRetrieval: {},
+    } };
+    const atlas = {
+        items: [{ id: 'i1', name: 'I1' }, { id: 'i2', name: 'I2' }],
+        commitments: [{ id: 'c1', title: 'Caa' }, { id: 'c2', title: 'Cbb' }],
+        perceptions: [{ id: 'p1', subjectName: 'P1', impression: 'First', facts: [], pinned: true },
+            { id: 'p2', subjectName: 'P2', impression: 'Second', facts: [] }],
+    };
+    const scope = await load('../summary/context-block-composer.js', {
+        SUMMARY_CONTEXT_BLOCK_KINDS: { ITEMS: 'items', COMMITMENTS: 'commitments', PERCEPTIONS: 'perceptions' },
+        compareRecordPosition, composeAtomicContext, getTokenCount: text => text.length, getTokenCountAsync: async text => text.length,
+        getSettings: () => settings, getLlmVisibleAtlasProjection: () => atlas,
+        evaluatePeopleRetrieval: () => [], evaluateWorldRetrieval: () => [], getPeopleRetrievalMetadata: () => ({}),
+    });
+    const options = { records: [], messages: [] };
+    const limited = scope.buildContextBlockComposition(Infinity, options);
+    assert.deepEqual(Array.from(limited.blocks, block => [block.kind, block.outputCount, block.budget]), [
+        ['items', 1, 5], ['commitments', 1, 6], ['perceptions', 1, 5],
+    ]);
+    assert.deepEqual(Array.from(limited.omittedUnits, unit => [unit.id, unit.reason]), [
+        ['i1', 'block-budget'], ['c1', 'block-budget'], ['p2', 'block-budget'],
+    ]);
+    assert.equal(limited.content, '#\n\nI2\n\n#\n\nCbb\n\n#\n\nP1');
+    const globallyLimited = scope.buildContextBlockComposition(limited.outputTokenCount - 1, options);
+    assert.ok(globallyLimited.outputTokenCount < limited.outputTokenCount);
+    assert.ok(globallyLimited.omittedUnits.some(unit => unit.reason === 'total-budget'));
+    settings.summarization.atlasInjectionMaxTokens = { items: null, commitments: null, perceptions: null };
+    const unlimited = scope.buildContextBlockComposition(Infinity, options);
+    assert.deepEqual(Array.from(unlimited.blocks, block => block.outputCount), [2, 2, 2]);
+    assert.equal(unlimited.omittedUnits.length, 0);
+});
+
 test('v30 replaces only the exact old perception default and preserves all other prompt data', async () => {
     let count = 0;
     const scope = await load('../core/settings.js', { ...format, ...templates, ...compression, structuredClone,

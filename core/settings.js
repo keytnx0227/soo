@@ -829,6 +829,7 @@ export const defaultSettings = Object.freeze({
         memorySections: DEFAULT_MEMORY_SECTIONS,
         injectionMaxTokens: 24000,
         eventInjectionMaxTokens: 4000,
+        atlasInjectionMaxTokens: { commitments: null, items: null, perceptions: null },
         worldRetrieval: {
             mode: 'lorebook',
             maxTokens: 4000,
@@ -1673,6 +1674,14 @@ function normalizeSettings(settings, {
         100,
         200000,
         defaultSettings.summarization.eventInjectionMaxTokens,
+    );
+    const atlasBudgets = settings.summarization.atlasInjectionMaxTokens;
+    settings.summarization.atlasInjectionMaxTokens = Object.fromEntries(
+        Object.keys(defaultSettings.summarization.atlasInjectionMaxTokens).map(kind => {
+            const value = atlasBudgets?.[kind];
+            const specified = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '');
+            return [kind, specified ? clampInteger(value, 1, 200000, null) : null];
+        }),
     );
     settings.summarization.worldRetrieval = normalizeWorldRetrievalSettings(
         settings.summarization.worldRetrieval,

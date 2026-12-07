@@ -480,6 +480,15 @@ function bindSummarizationSettings(root) {
     personMessageCount.addEventListener('change', event => setSummarizationSettings({
         personRetrieval: { ...getSettings().summarization.personRetrieval, messageCount: event.target.value },
     }));
+    root.querySelectorAll('[data-atlas-injection-max-tokens]').forEach(input => {
+        input.addEventListener('change', () => {
+            const kind = input.dataset.atlasInjectionMaxTokens;
+            const settings = setSummarizationSettings({
+                atlasInjectionMaxTokens: { ...getSettings().summarization.atlasInjectionMaxTokens, [kind]: input.value },
+            });
+            input.value = settings.atlasInjectionMaxTokens[kind] ?? '';
+        });
+    });
     worldMode.addEventListener('change', event => setSummarizationSettings({
         worldRetrieval: { ...getSettings().summarization.worldRetrieval, mode: event.target.value },
     }));
@@ -540,6 +549,9 @@ function renderSummarizationSettings(root) {
     root.querySelector('#stsm-event-injection-max-tokens').value = settings.eventInjectionMaxTokens;
     root.querySelector('#stsm-person-injection-max-tokens').value = settings.personRetrieval.maxTokens;
     root.querySelector('#stsm-person-search-message-count').value = settings.personRetrieval.messageCount;
+    root.querySelectorAll('[data-atlas-injection-max-tokens]').forEach(input => {
+        input.value = settings.atlasInjectionMaxTokens[input.dataset.atlasInjectionMaxTokens] ?? '';
+    });
     root.querySelector('#stsm-world-retrieval-mode').value = settings.worldRetrieval.mode;
     root.querySelector('#stsm-world-injection-max-tokens').value = settings.worldRetrieval.maxTokens;
     root.querySelector('#stsm-world-search-message-count').value = settings.worldRetrieval.messageCount;

@@ -41,6 +41,7 @@ export function buildContextBlockComposition(budget = Infinity, {
             pinnedRecordIds,
             eventBudget: settings.eventInjectionMaxTokens,
             personBudget: settings.personRetrieval.maxTokens,
+            atlasBudgets: settings.atlasInjectionMaxTokens,
             peopleRetrieval,
             worldBudget: settings.worldRetrieval.maxTokens,
             worldRetrieval,
@@ -54,6 +55,7 @@ export function buildRenderedBlocks(blockSettings, records, atlas, {
     pinnedRecordIds = [],
     eventBudget = Infinity,
     personBudget = Infinity,
+    atlasBudgets = {},
     peopleRetrieval = [],
     worldBudget = Infinity,
     worldRetrieval = [],
@@ -63,6 +65,14 @@ export function buildRenderedBlocks(blockSettings, records, atlas, {
     const events = buildEventUnits(atlas?.events || []);
     const peopleRetrievalById = new Map(peopleRetrieval.map(result => [String(result.person.id), result]));
     const eligibleWorld = worldRetrieval.filter(result => result.eligible);
+    const budgets = {
+        [SUMMARY_CONTEXT_BLOCK_KINDS.EVENTS]: eventBudget,
+        [SUMMARY_CONTEXT_BLOCK_KINDS.PEOPLE]: personBudget,
+        [SUMMARY_CONTEXT_BLOCK_KINDS.WORLD]: worldBudget,
+        items: atlasBudgets.items,
+        commitments: atlasBudgets.commitments,
+        perceptions: atlasBudgets.perceptions,
+    };
     const sources = {
         [SUMMARY_CONTEXT_BLOCK_KINDS.PERCEPTIONS]: (atlas?.perceptions || []).filter(slot => !slot.unresolved && (slot.facts.length || slot.impression)).map(slot => ({
             id: slot.id, label: `${slot.observerName} → ${slot.subjectName}`,
@@ -119,11 +129,7 @@ export function buildRenderedBlocks(blockSettings, records, atlas, {
         enabled: block.enabled,
         prefixTemplate: block.prefixTemplate,
         suffixTemplate: block.suffixTemplate,
-        unitBudget: block.kind === SUMMARY_CONTEXT_BLOCK_KINDS.EVENTS
-            ? eventBudget
-            : block.kind === SUMMARY_CONTEXT_BLOCK_KINDS.PEOPLE
-                ? personBudget
-                : block.kind === SUMMARY_CONTEXT_BLOCK_KINDS.WORLD ? worldBudget : Infinity,
+        unitBudget: budgets[block.kind] ?? Infinity,
         units: (sources[block.kind] || []).map(unit => ({
             id: unit.id,
             label: unit.label,

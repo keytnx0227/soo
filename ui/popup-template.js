@@ -468,6 +468,12 @@ export function buildPopup({ theme = getVisualTheme(), onThemeChange = value => 
                             <span>인물 검색 메시지 수</span>
                             <input id="stsm-person-search-message-count" class="text_pole" type="number" min="1" max="100" step="1" />
                         </label>
+                        ${[['commitments', '서약장부'], ['items', '아이템 도감'], ['perceptions', '인식 도감']].map(([kind, label]) => `
+                            <label class="stsm-field">
+                                <span>${label} 최대 토큰</span>
+                                <input data-atlas-injection-max-tokens="${kind}" class="text_pole" type="number" min="1" max="200000" step="1" placeholder="제한 없음" />
+                            </label>
+                        `).join('')}
                     </div>
                 </details>
 

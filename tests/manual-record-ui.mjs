@@ -915,6 +915,20 @@ try {
                             el.scrollIntoView({ block: 'start' });
                         });
                         await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-output-controls-${width}.png`, output)), animations: 'disabled' });
+                        const injectionSettings = hostPage.locator('.stsm-settings-group:has([data-atlas-injection-max-tokens])');
+                        await injectionSettings.getByText('요약·도감 주입 설정', { exact: true }).click();
+                        for (const name of ['서약장부', '아이템 도감', '인식 도감']) {
+                            const input = injectionSettings.getByRole('spinbutton', { name: `${name} 최대 토큰` });
+                            assert.equal(await input.getAttribute('placeholder'), '제한 없음');
+                            assert.equal(await input.inputValue(), '');
+                            await input.fill('120');
+                            assert.equal(await input.inputValue(), '120');
+                            await input.clear();
+                            assert.equal(await input.inputValue(), '');
+                        }
+                        assert.equal(await injectionSettings.locator('#stsm-world-injection-max-tokens').count(), 0);
+                        await hostPage.screenshot({ path: fileURLToPath(new URL(`atlas-injection-budgets-${width}.png`, output)), animations: 'disabled' });
+                        await injectionSettings.evaluate(el => { el.open = false; });
                         const autoHide = hostPage.locator('.stsm-auto-hide-field .stsm-switch');
                         const autoHideGroup = hostPage.locator('.stsm-settings-group:has(.stsm-auto-hide-field)');
                         await autoHideGroup.evaluate(el => { el.open = true; });
