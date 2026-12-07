@@ -1244,6 +1244,27 @@ try {
                     && combinedLayout.scroll > 0 && combinedLayout.footerStable && combinedLayout.overflow <= 1,
                 `combined text fills the space above the footer and scrolls independently: ${JSON.stringify(combinedLayout)}`);
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`combined-preview-expanded-${width}.png`, output)), animations: 'disabled' });
+                if (width === 360) {
+                    const viewport = hostPage.viewportSize();
+                    await hostPage.setViewportSize({ ...viewport, width: 320 });
+                    assert.equal(await dialog.locator('.stsm-summary-combined-heading').evaluate(el => {
+                        const toc = el.querySelector('.stsm-summary-toc-button');
+                        toc.hidden = false;
+                        const title = el.querySelector('.stsm-section-title');
+                        const actions = el.querySelector('.stsm-summary-combined-actions');
+                        const audit = actions.querySelector('.stsm-record-preview-audit');
+                        const bounds = actions.getBoundingClientRect();
+                        const titleText = document.createRange();
+                        titleText.selectNodeContents(title);
+                        const fits = audit.textContent === 'AI로 점검' && audit.childElementCount === 0
+                            && audit.scrollWidth <= audit.clientWidth + 1
+                            && titleText.getClientRects().length === 1 && titleText.getBoundingClientRect().right <= bounds.left
+                            && bounds.right <= el.getBoundingClientRect().right + 1 && bounds.height <= 32;
+                        toc.hidden = true;
+                        return fits;
+                    }), true, 'the visible audit label fits in the 320px preview header alongside the contents menu');
+                    await hostPage.setViewportSize(viewport);
+                }
                 assert.equal(await dialog.evaluate(el => {
                     const info = el.querySelector('.stsm-summary-combined-info');
                     const text = el.querySelector('.stsm-summary-combined-text');

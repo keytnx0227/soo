@@ -546,7 +546,7 @@ async function showSummaryContextPreview() {
     }
 
     const actions = content.querySelector('.stsm-summary-combined-actions');
-    actions.insertAdjacentHTML('beforeend', renderIconButton('preview-audit', 'fa-wand-magic-sparkles', 'AI로 점검'));
+    actions.insertAdjacentHTML('beforeend', '<button type="button" class="menu_button interactable stsm-record-preview-audit">AI로 점검</button>');
     actions.querySelector('.stsm-record-preview-audit').addEventListener('click', () => {
         openSummaryAudit().catch(error => toastr.error(error.message || '합본 점검을 열지 못했습니다.'));
     });
