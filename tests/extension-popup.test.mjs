@@ -17,7 +17,7 @@ test('extension dialogs apply the shared skin and retain host confirmation and i
         async show() { return nextResult; }
     }
     const source = (await readFile(new URL('../ui/extension-popup.js', import.meta.url), 'utf8'))
-        .replace(/^(?:import |export \{).*\n/gm, '').replace('export class', 'class');
+        .replace(/^(?:import |export \{).*\r?\n/gm, '').replace('export class', 'class');
     const Popup = vm.runInNewContext(source + '\nPopup;', {
         HostPopup,
         PopupUtils: { BuildTextWithHeader: (header, text) => ({ header, text }) },
