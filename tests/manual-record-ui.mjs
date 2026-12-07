@@ -328,8 +328,9 @@ try {
                 }).renderCompressionTemplateSettings(root);
                 const previewBlocks = [
                     { kind: 'records', name: '시간순 요약 레코드', prefix: '# Story',
-                        entries: ['fixture output [x]', 'A long line from the combined summary.\n'.repeat(120).trimEnd()] },
-                    { kind: 'people', name: '인물 도감', prefix: '# People', entries: ['FIXTURE [x] <b>literal</b>'] },
+                        entries: ['[#0-9 | Garden] First fixture meeting\n- They met again [x].\nContinuity:\n- A keeps the old promise.\nQuotes:\n- A: "I will stay."',
+                            'A long line from the combined summary.\n'.repeat(120).trimEnd()] },
+                    { kind: 'people', name: '인물 도감', prefix: '# People', entries: ['## Rowan\n- role: FIXTURE [x] <b>literal</b>'] },
                 ];
                 const tokenFixture = {
                     enabled: true, sourceUnitCount: 2, outputTokenCount: 62, budget: 100,
@@ -1319,12 +1320,20 @@ try {
         assert.deepEqual(await headings.allTextContents(), ['시간순 요약 레코드', '인물 도감']);
         assert.equal(await headings.evaluateAll(items => new Set(items.map(el => getComputedStyle(el).borderInlineStartColor)).size), 2);
         assert.equal(await previewBody.locator('[data-kind="people"] mark').innerText(), 'FIXTURE');
+        assert.equal(await previewBody.locator('.stsm-summary-reading-range').innerText(), '#0-9 | Garden');
+        assert.equal(await previewBody.locator('.stsm-summary-reading-record-title > strong').innerText(), 'First fixture meeting');
+        assert.equal(await previewBody.locator('[data-kind="records"] ul > li').first().innerText(), 'They met again [x].');
+        assert.equal(await previewBody.locator('blockquote').innerText(), 'A: "I will stay."');
+        assert.equal(await previewBody.locator('[data-kind="people"] h4').innerText(), 'Rowan');
+        assert.equal(await previewBody.locator('[data-kind="people"] li strong').innerText(), 'role:');
         await tokenPreview.getByRole('button', { name: '이전 결과' }).click();
         assert.equal(await searchStatus.innerText(), '1 / 2');
         await query.fill('[x]');
         assert.equal(await searchStatus.innerText(), '1 / 2', 'query metacharacters are treated literally');
         await tokenPreview.getByRole('button', { name: '합본 전체 복사' }).click();
         assert.equal(await page.evaluate(() => window.copiedTokenPreview), original);
+        await query.fill('##');
+        assert.equal(await previewBody.locator('.stsm-summary-reading-match').innerText(), 'Rowan');
         await query.fill('missing');
         assert.equal(await searchStatus.innerText(), '결과 없음');
         assert.equal(await tokenPreview.getByRole('button', { name: '다음 결과' }).isDisabled(), true);
