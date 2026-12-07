@@ -460,7 +460,7 @@ export function refreshSummaryRecordSourceStates(root) {
 async function showSummaryContextPreview() {
     const details = buildSummaryContextDetails();
     const content = document.createElement('div');
-    content.className = 'stsm-prompt-preview';
+    content.className = 'stsm-prompt-preview stsm-summary-combined-preview';
 
     if (!details.enabled || !details.sourceUnitCount) {
         const message = details.enabled
@@ -483,16 +483,18 @@ async function showSummaryContextPreview() {
             : '<div class="stsm-empty">토큰 제한 또는 레코드 포맷 설정으로 실제 전송 결과가 비어 있습니다.</div>';
         content.innerHTML = `
             <div class="stsm-field">
-                <span class="stsm-section-title">{{sumiSummary}} 미리보기</span>
-                ${renderTokenUsageBar({
-                    label: '요약 합본',
-                    blocks: details.blocks || [],
-                    used: details.outputTokenCount,
-                    max: details.budget,
-                    enabled: details.enabled,
-                })}
-                ${renderContextTokenStatus(details)}
-                ${renderLongTermRetrievalPreview(details.retrieval)}
+                <div class="stsm-field stsm-summary-combined-info">
+                    <span class="stsm-section-title">{{sumiSummary}} 미리보기</span>
+                    ${renderTokenUsageBar({
+                        label: '요약 합본',
+                        blocks: details.blocks || [],
+                        used: details.outputTokenCount,
+                        max: details.budget,
+                        enabled: details.enabled,
+                    })}
+                    ${renderContextTokenStatus(details)}
+                    ${renderLongTermRetrievalPreview(details.retrieval)}
+                </div>
                 ${preview}
             </div>
         `;

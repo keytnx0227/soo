@@ -5158,7 +5158,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 
 /* Use our visual tokens when a host theme marks generic control paint important. */
 @layer stsm-control-reset {
-    .stsm-dialog-shell:has(.stsm-records-fullscreen) {
+    .stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) {
         width: min(1060px, calc(100dvw - var(--stsm-fullscreen-inset))) !important;
         height: calc(100dvh - var(--stsm-fullscreen-inset)) !important;
         min-width: 0 !important;
@@ -6618,24 +6618,49 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
 
 }
 
-.stsm-dialog-shell:has(.stsm-records-fullscreen) {
+.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) {
     --stsm-fullscreen-inset: 24px;
     --stsm-fullscreen-gutter: 24px;
 }
-.stsm-dialog-shell:has(.stsm-records-fullscreen) .popup-body {
+.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) .popup-body {
     min-height: 0;
     max-height: none;
     padding: 0;
 }
-.popup.stsm-dialog-shell:has(.stsm-records-fullscreen) .popup-content {
+.popup.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) .popup-content {
     display: flex;
     flex: 1 1 0;
     min-height: 0;
     padding: 17px var(--stsm-fullscreen-gutter) 0;
     overflow: hidden;
 }
-.popup.stsm-dialog-shell:has(.stsm-records-fullscreen) .popup-controls {
+.popup.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) .popup-controls {
     padding-inline: var(--stsm-fullscreen-gutter);
+}
+.stsm-dialog-shell .stsm-summary-combined-preview,
+.stsm-dialog-shell .stsm-summary-combined-preview > .stsm-field {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    gap: 9px;
+}
+.stsm-dialog-shell .stsm-summary-combined-preview { padding-block-end: 8px; }
+.popup.stsm-dialog-shell:not(:has(#stsm-root)):has(.stsm-summary-combined-preview) .popup-content {
+    padding-block-end: 0;
+}
+.stsm-dialog-shell .stsm-summary-combined-info {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 48%;
+    overflow-y: auto;
+}
+.stsm-dialog-shell .stsm-summary-combined-preview textarea {
+    flex: 1 1 0;
+    min-height: 0;
+    margin: 0;
+    resize: none;
 }
 .stsm-records-fullscreen { gap: 12px; }
 .stsm-records-fullscreen-toolbar,
@@ -6669,7 +6694,7 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
 .stsm-records-fullscreen .stsm-record-list:focus-visible { outline-offset: -2px; }
 .stsm-records-fullscreen .stsm-record-actions { gap: 3px; }
 @media (max-width: 520px) {
-    .stsm-dialog-shell:has(.stsm-records-fullscreen) {
+    .stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) {
         --stsm-fullscreen-inset: 12px;
         --stsm-fullscreen-gutter: 12px;
     }

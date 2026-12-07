@@ -122,6 +122,11 @@ try {
             .menu_button:where([data-atlas-add]) { width: 30px; }
             .stsm-atlas-review-history-delete { width: 30px; }
             .test-popup { position: static; max-width: none; width: min(100%, 780px); margin: 0 auto; padding: 10px; background: #fafafa; border: 1px solid #ccc; }
+            .test-popup:has(.stsm-summary-combined-preview), .test-popup:has(.stsm-summary-combined-preview) .popup-body {
+                display: flex;
+                flex-direction: column;
+            }
+            .test-popup:has(.stsm-summary-combined-preview) .popup-body { flex: 1; overflow: hidden; }
             button { font:inherit; } textarea { resize:vertical; } [hidden] { display:none; }
         ` });
         await page.addStyleTag({ content: css });
@@ -632,6 +637,9 @@ try {
         assert.equal(await fullscreen.locator('.stsm-record').count(), 12);
         const fullscreenMarkup = await fullscreen.evaluate(el => el.outerHTML);
         await page.locator('.test-popup:has(.stsm-records-fullscreen) .test-submit').click();
+        await page.evaluate(() => window.openTokenPreviewFixture());
+        const combinedPreviewMarkup = await page.locator('.stsm-summary-combined-preview').evaluate(el => el.outerHTML);
+        await page.locator('.test-popup:has(.stsm-summary-combined-preview) .test-submit').click();
         await page.evaluate(() => window.openWorldEditor());
         const atlasEditor = page.locator('.stsm-atlas-editor');
         await atlasEditor.getByRole('heading', { name: '세계 설정 직접 수정' }).waitFor();
@@ -1150,6 +1158,46 @@ try {
                 }), true, 'only the records list scrolls');
                 await checkCompactActions(dialog.locator('.stsm-record-actions').first().locator('button'), { max: 30, sameRow: true });
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`records-fullscreen-${width}.png`, output)), animations: 'disabled' });
+                await dialog.evaluate((el, markup) => {
+                    el.classList.add('wide_dialogue_popup', 'large_dialogue_popup', 'vertical_scrolling_dialogue_popup');
+                    el.querySelector('.popup-content').innerHTML = markup;
+                    el.querySelector('textarea').value = 'A long line from the combined summary.\n'.repeat(120);
+                }, combinedPreviewMarkup);
+                const combinedDialog = await dialog.boundingBox();
+                assert.equal(combinedDialog.width, fullscreenDialog.width, 'combined preview uses the expanded width');
+                assert.equal(combinedDialog.height, fullscreenDialog.height, 'combined preview uses the expanded height');
+                const combinedLayout = await dialog.evaluate(el => {
+                    const text = el.querySelector('textarea');
+                    const footer = el.querySelector('.popup-controls');
+                    const content = el.querySelector('.popup-content');
+                    const before = footer.getBoundingClientRect().top;
+                    text.scrollTop = text.scrollHeight;
+                    const gap = before - text.getBoundingClientRect().bottom;
+                    const result = { gap, textHeight: text.clientHeight, dialogHeight: el.clientHeight,
+                        scroll: text.scrollTop, footerStable: before === footer.getBoundingClientRect().top,
+                        overflow: content.scrollHeight - content.clientHeight };
+                    text.scrollTop = 0;
+                    return result;
+                });
+                assert.ok(combinedLayout.gap >= 0 && combinedLayout.gap <= 12 && combinedLayout.textHeight > combinedLayout.dialogHeight / 2
+                    && combinedLayout.scroll > 0 && combinedLayout.footerStable && combinedLayout.overflow <= 1,
+                `combined text fills the space above the footer and scrolls independently: ${JSON.stringify(combinedLayout)}`);
+                await hostPage.screenshot({ path: fileURLToPath(new URL(`combined-preview-expanded-${width}.png`, output)), animations: 'disabled' });
+                assert.equal(await dialog.evaluate(el => {
+                    const info = el.querySelector('.stsm-summary-combined-info');
+                    const text = el.querySelector('textarea');
+                    const footer = el.querySelector('.popup-controls');
+                    const footerTop = footer.getBoundingClientRect().top;
+                    const extraDetails = document.createElement('div');
+                    extraDetails.textContent = 'Additional token details. '.repeat(300);
+                    info.append(extraDetails);
+                    info.scrollTop = info.scrollHeight;
+                    return info.scrollTop > 0 && text.clientHeight > el.clientHeight / 3
+                        && footer.getBoundingClientRect().top === footerTop;
+                }), true, 'expanded statistics cannot crowd out the preview text or footer');
+                await dialog.evaluate(el => {
+                    el.classList.remove('wide_dialogue_popup', 'large_dialogue_popup', 'vertical_scrolling_dialogue_popup');
+                });
                 await narrowTheme.evaluate(el => el.remove());
                 await dialog.evaluate(el => {
                     el.classList.add('stsm-dialog-decision');
