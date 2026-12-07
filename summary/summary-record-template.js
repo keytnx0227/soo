@@ -73,7 +73,7 @@ export const SUMMARY_CONTENT_TEMPLATE_MACROS = Object.freeze([
 
 import { rangeAwareTemplate } from './record-placement.js';
 
-export function renderSummaryContentTemplate(template, summary, { startId, endId }) {
+export function renderSummaryContentTemplate(template, summary, { startId, endId, sectionChunks }) {
     template = rangeAwareTemplate(template, 'sumiSummary', startId, endId);
     const values = {
         sumiSummaryStartId: startId ?? 'supplement',
@@ -90,11 +90,22 @@ export function renderSummaryContentTemplate(template, summary, { startId, endId
         sumiSummaryQuotes: summary.quotes,
         sumiSummaryTags: summary.tags,
     };
-    return renderTemplateData(template, values);
+    return renderTemplateData(template, values, sectionChunks);
 }
 
-export function renderTemplateData(template, values) {
-    return renderNodes(parseTemplate(String(template || '')), [values && typeof values === 'object' ? values : {}]).trim();
+const recordSectionByMacro = {
+    sumiSummaryTitle: 'title',
+    sumiSummaryContextFlow: 'context', sumiSummaryDateFlow: 'context', sumiSummaryRelativeDateFlow: 'context',
+    sumiSummaryTimeFlow: 'context', sumiSummaryLocationFlow: 'context', sumiCompressionContext: 'context', sumiCompressionContextFlow: 'context',
+    sumiSummaryPlot: 'plot', sumiCompressionPlot: 'plot',
+    sumiSummaryContinuityChanges: 'continuity',
+    sumiSummaryEmotions: 'emotions', sumiCompressionEmotions: 'emotions',
+    sumiSummaryQuotes: 'quotes', sumiCompressionQuotes: 'quotes',
+    sumiSummaryTags: 'tags',
+};
+
+export function renderTemplateData(template, values, sectionChunks = null) {
+    return renderNodes(parseTemplate(String(template || '')), [values && typeof values === 'object' ? values : {}], sectionChunks).trim();
 }
 
 function createFlow(contextFlow, key) {
@@ -135,19 +146,28 @@ function parseTemplate(template) {
     return root;
 }
 
-function renderNodes(nodes, contexts) {
+function renderNodes(nodes, contexts, chunks, owner = null) {
     return nodes.map(node => {
-        if (node.type === 'text') return node.value;
-        const value = resolveValue(node.name, contexts);
-        if (node.type === 'variable') return stringifyValue(value);
+        const section = chunks && !node.inverted && Object.hasOwn(recordSectionByMacro, node.name)
+            ? recordSectionByMacro[node.name] : owner;
+        const value = node.type === 'text' ? node.value : resolveValue(node.name, contexts);
+        if (node.type !== 'section') {
+            const text = node.type === 'text' ? value : stringifyValue(value);
+            if (chunks && text) {
+                const previous = chunks.at(-1);
+                if (previous?.section === section) previous.text += text;
+                else chunks.push({ section, text });
+            }
+            return text;
+        }
         const empty = !value || (Array.isArray(value) && !value.length);
-        if (node.inverted) return empty ? renderNodes(node.children, contexts) : '';
+        if (node.inverted) return empty ? renderNodes(node.children, contexts, chunks, owner) : '';
         if (empty) return '';
         if (Array.isArray(value)) {
-            return value.map((item, index) => renderNodes(node.children, [createItemContext(item, index, value.length), ...contexts])).join('');
+            return value.map((item, index) => renderNodes(node.children, [createItemContext(item, index, value.length), ...contexts], chunks, section)).join('');
         }
-        if (typeof value === 'object') return renderNodes(node.children, [value, ...contexts]);
-        return renderNodes(node.children, [{ value }, ...contexts]);
+        if (typeof value === 'object') return renderNodes(node.children, [value, ...contexts], chunks, section);
+        return renderNodes(node.children, [{ value }, ...contexts], chunks, section);
     }).join('');
 }
 

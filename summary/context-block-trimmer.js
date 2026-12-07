@@ -1,7 +1,7 @@
 const BLOCK_SEPARATOR = '\n\n';
 const ENTRY_SEPARATOR = '\n\n';
 
-export function composeAtomicContext(sourceBlocks, budget, countTokens) {
+export function composeAtomicContext(sourceBlocks, budget, countTokens, { countSectionTokens = countTokens } = {}) {
     const workingBlocks = sourceBlocks.map(block => ({ ...block, units: [...block.units] }));
     const full = renderBlocks(workingBlocks);
     const originalTokenCount = countTokens(full);
@@ -61,7 +61,7 @@ export function composeAtomicContext(sourceBlocks, budget, countTokens) {
                 sourceTokenCount: countTokens(sourceContent),
                 outputTokenCount: countTokens(outputContent),
                 recordTokenBreakdown: source.kind === 'records'
-                    ? getRecordTokenBreakdown(output, countTokens)
+                    ? getRecordTokenBreakdown(output, countTokens, countSectionTokens)
                     : null,
                 sourceCount: source.units.length,
                 outputCount: output?.units.length || 0,
@@ -71,9 +71,10 @@ export function composeAtomicContext(sourceBlocks, budget, countTokens) {
     };
 }
 
-function getRecordTokenBreakdown(block, countTokens) {
+function getRecordTokenBreakdown(block, countTokens, countSectionTokens) {
     const result = { always: 0, longTerm: 0, pinned: 0 };
-    for (const unit of block?.enabled ? block.units : []) {
+    const units = block?.enabled ? block.units : [];
+    for (const unit of units) {
         const tokens = countTokens(unit.content);
         if (unit.retrieved) {
             result.longTerm += tokens;
@@ -82,7 +83,41 @@ function getRecordTokenBreakdown(block, countTokens) {
             result.always += tokens;
         }
     }
+    if (units.length) {
+        let sections;
+        result.getSections = () => sections ??= countRecordSections(units, countSectionTokens).catch(error => {
+            sections = null;
+            throw error;
+        });
+    }
     return result;
+}
+
+async function countRecordSections(units, countTokens) {
+    const groups = { always: {}, longTerm: {} };
+    for (const unit of units) {
+        if (!unit.recordContentCopies || !unit.recordContent) continue;
+        const group = groups[unit.retrieved ? 'longTerm' : 'always'];
+        const add = (section, text) => { if (text.trim()) (group[section] ??= []).push(text.trim()); };
+        // Replacement-string expansion in custom output can change the body itself.
+        if (/\$(?:\$|&|`|')/.test(unit.recordContent)) {
+            add('other', unit.content);
+            continue;
+        }
+        const chunks = unit.getSectionChunks?.();
+        for (let copy = 0; copy < unit.recordContentCopies; copy++) {
+            if (!chunks) add('other', unit.recordContent);
+            else for (const { section, text } of chunks) {
+                if (section) add(section, text);
+            }
+        }
+    }
+    // Count each group/section once; the host tokenizer may make a remote request.
+    const countGroup = async group => Object.fromEntries(await Promise.all(
+        Object.entries(group).map(async ([section, parts]) => [section, await countTokens(parts.join(ENTRY_SEPARATOR))]),
+    ));
+    const [always, longTerm] = await Promise.all([countGroup(groups.always), countGroup(groups.longTerm)]);
+    return { always, longTerm };
 }
 
 function createPriorityRemovalPlan(block, blockIndex) {

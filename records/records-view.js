@@ -20,7 +20,7 @@ import { getRecordTags } from './record-tags.js';
 import { openRecordTagEditor, renderRecordTagSummary } from './record-tags-view.js';
 import { renderRecordMemoryUpdateBadge } from './record-memory-updates-view.js';
 import { getExtensionState, subscribeExtensionState } from '../core/extension-state.js';
-import { renderTokenUsageBar } from '../ui/token-usage-view.js';
+import { bindRecordSectionBreakdown, renderTokenUsageBar } from '../ui/token-usage-view.js';
 import { renderExtensionControls } from '../ui/extension-status-view.js';
 import { renderRecordSearchControls } from '../ui/popup-template.js';
 import { renderLongTermRetrievalPreview } from '../memory/long-term-retrieval-view.js';
@@ -99,6 +99,7 @@ export function renderSummaryContextTokenUsage(root, contextDetails = null) {
     const host = root.querySelector('#stsm-summary-context-token-usage');
     if (!host) return;
     const breakdownOpen = host.querySelector('.stsm-token-breakdown')?.open || false;
+    const recordSectionsOpen = host.querySelector('.stsm-record-section-breakdown')?.open || false;
     try {
         const details = contextDetails || buildSummaryContextDetails();
         host.innerHTML = `
@@ -113,6 +114,7 @@ export function renderSummaryContextTokenUsage(root, contextDetails = null) {
         `;
         const breakdown = host.querySelector('.stsm-token-breakdown');
         if (breakdown) breakdown.open = breakdownOpen;
+        bindRecordSectionBreakdown(host, details.blocks, { open: breakdownOpen && recordSectionsOpen });
     } catch (error) {
         host.innerHTML = '<div class="stsm-summary-context-token-note stsm-summary-context-token-error">합본 토큰을 계산하지 못했어요.</div>';
         console.error('[Chat Summarizer] Failed to render summary context token usage:', error);
@@ -497,6 +499,7 @@ async function showSummaryContextPreview() {
         if (details.content) content.querySelector('textarea').value = details.content;
     }
 
+    bindRecordSectionBreakdown(content, details.blocks);
     await new Popup(content, POPUP_TYPE.TEXT, '', {
         okButton: '닫기',
         wide: true,

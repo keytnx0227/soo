@@ -4,6 +4,12 @@ const SECTION_COLORS = {
     records: '#3685c5', events: '#d78728', people: '#329b80',
     items: '#aa70b5', commitments: '#d36778', world: '#879842', perceptions: '#3b9c9b',
 };
+const RECORD_SECTIONS = [
+    ['title', '제목', '#879842'], ['context', '문맥 흐름', '#329b80'],
+    ['plot', '플롯', '#3685c5'], ['continuity', '연속성 변화', '#d78728'],
+    ['emotions', '감정', '#d36778'], ['quotes', '주요 대사', '#aa70b5'],
+    ['tags', '검색 태그', '#3b9c9b'], ['other', '분류되지 않은 본문', '#888888'],
+];
 
 export function renderTokenUsageBar({ label, used, max, enabled = true, blocks = null }) {
     const usedTokens = Math.max(0, Number(used) || 0);
@@ -74,5 +80,59 @@ function renderRecordTokenBreakdown(section) {
         </div>`).join('')}
         <div class="stsm-record-token-note">장기기억 중 고정 ${data.pinned.toLocaleString()} tokens</div>
         ${difference ? `<div class="stsm-record-token-note">공통 포맷·결합 차이 ${difference > 0 ? '+' : ''}${difference.toLocaleString()} tokens</div>` : ''}
+        ${data.getSections ? `<details class="stsm-record-section-breakdown">
+            <summary>기억별 항목 상세</summary>
+            <div class="stsm-record-section-groups" aria-live="polite"></div>
+        </details>` : ''}
+    </div>`;
+}
+
+export function bindRecordSectionBreakdown(container, blocks, { open = false } = {}) {
+    const panel = container.querySelector('.stsm-record-section-breakdown');
+    const breakdown = blocks?.find(block => block.kind === 'records')?.recordTokenBreakdown;
+    if (!panel || !breakdown?.getSections) return;
+    const output = panel.querySelector('.stsm-record-section-groups');
+    let pending = false;
+    const render = async () => {
+        if (!panel.open || pending) return;
+        pending = true;
+        output.textContent = '항목별 토큰 계산 중…';
+        try {
+            const sections = await breakdown.getSections();
+            output.innerHTML = [
+                renderRecordSectionGroup('상시기억', breakdown.always, sections.always),
+                renderRecordSectionGroup('장기기억', breakdown.longTerm, sections.longTerm),
+            ].filter(Boolean).join('') + '<div class="stsm-record-token-note">항목별 추정치 · 토큰화 경계에 따라 합계가 달라질 수 있어요.</div>';
+            panel.removeEventListener('toggle', render);
+        } catch {
+            output.textContent = '토큰을 계산하지 못했어요. 접었다가 다시 열어주세요.';
+        } finally {
+            pending = false;
+        }
+    };
+    panel.open = open;
+    panel.addEventListener('toggle', render);
+    if (open) void render();
+}
+
+function renderRecordSectionGroup(name, total, counts) {
+    if (!total) return '';
+    const rows = RECORD_SECTIONS.map(([key, label, color]) => ({ label, color, tokens: counts[key] || 0 }))
+        .filter(row => row.tokens > 0);
+    const measured = rows.reduce((sum, row) => sum + row.tokens, 0);
+    const difference = total - measured;
+    if (difference > 0) rows.push({ label: '포맷·결합 차이', tokens: difference, color: '#a2a6ae' });
+    const percent = tokens => (tokens * 100 / Math.max(total, measured)).toFixed(1);
+    return `<div class="stsm-record-section-group">
+        <strong>${name}</strong>
+        <div class="stsm-record-token-track" aria-hidden="true">
+            ${rows.map(({ label, tokens, color }) => `<span style="flex-grow: ${tokens}; background-color: ${color}" title="${label}: ${tokens.toLocaleString()} tokens"></span>`).join('')}
+        </div>
+        ${rows.map(({ label, color, tokens }) => `<div class="stsm-token-breakdown-row">
+            <span class="stsm-token-swatch" style="background-color: ${color}" aria-hidden="true"></span>
+            <span>${label}</span>
+            <span class="stsm-token-breakdown-value">${tokens.toLocaleString()} <small>tokens · ${percent(tokens)}%</small></span>
+        </div>`).join('')}
+        ${difference < 0 ? `<div class="stsm-record-token-note">포맷·결합 차이 ${difference.toLocaleString()} tokens</div>` : ''}
     </div>`;
 }

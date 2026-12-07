@@ -79,6 +79,7 @@ function createCompactRecord(parent, source, segment, state) {
         startId: source.startId,
         endId: source.endId,
         position: source.position,
+        compactData: segment.compactData,
         content: renderCompressionSummary(segment.compactData, {
             startId: source.startId,
             endId: source.endId,

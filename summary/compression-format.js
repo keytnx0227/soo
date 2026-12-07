@@ -152,9 +152,10 @@ export function renderCompressionSummary(summary, {
     endId,
     template = DEFAULT_COMPRESSION_CONTENT_TEMPLATE,
     outputSections = DEFAULT_COMPRESSION_OUTPUT_SECTIONS,
+    sectionChunks,
 }) {
     if (Array.isArray(summary?.segments)) {
-        return renderSegmentedCompressionSummary(summary, { startId, endId, template, outputSections });
+        return renderSegmentedCompressionSummary(summary, { startId, endId, template, outputSections, sectionChunks });
     }
     const visible = applyOutputSections(summary, outputSections);
     template = rangeAwareTemplate(template, 'sumiCompression', startId, endId);
@@ -166,7 +167,7 @@ export function renderCompressionSummary(summary, {
         sumiCompressionPlot: visible.plot,
         sumiCompressionEmotions: visible.emotions,
         sumiCompressionQuotes: visible.quotes,
-    });
+    }, sectionChunks);
 }
 
 function renderSegmentedCompressionSummary(summary, options) {

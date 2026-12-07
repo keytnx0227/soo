@@ -3885,6 +3885,16 @@
     overflow-wrap: anywhere;
 }
 
+.stsm-record-section-breakdown > summary { cursor: pointer; }
+.stsm-record-section-groups,
+.stsm-record-section-group {
+    display: grid;
+    min-width: 0;
+    gap: 8px;
+}
+.stsm-record-section-groups { margin-block-start: 10px; gap: 14px; }
+.stsm-record-section-group .stsm-token-breakdown-value small { display: inline; }
+
 .stsm-token-usage[data-level="warning"] .stsm-token-usage-track > span {
     background-color: var(--warning-color, #dba457);
 }

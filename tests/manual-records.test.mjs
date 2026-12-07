@@ -10,6 +10,7 @@ import * as format from '../summary/compression-format.js';
 import { renderStructuredSummary, normalizeStructuredSummaryData } from '../summary/summary-format.js';
 import { resolveSegmentedRecall, selectSegmentedRecallWithinBudget } from '../memory/segmented-recall.js';
 import { createRecordDeletionPlan } from '../summary/range-deletion.js';
+import { composeAtomicContext } from '../summary/context-block-trimmer.js';
 import { getAtlasSourceRange, canApplyAtlasReplacement, formatAtlasSourceRange } from '../memory/atlas-source-record.js';
 
 async function loadModule(path, scope) {
@@ -59,6 +60,70 @@ test('translation save failure preserves a concurrently added summary', async ()
     await assert.rejects(pending, /save failed/);
     assert.ok(scope.getSummaryRecord(second.id));
     assert.ok(!scope.getSummaryRecord(first.id).translation);
+});
+
+async function loadRecordContextComposer(scope) {
+    return loadModule('../summary/context-block-composer.js', {
+        ...placement,
+        getRecordOutputSectionChunks: scope.getRecordOutputSectionChunks,
+        SUMMARY_CONTEXT_BLOCK_KINDS: { RECORDS: 'records', EVENTS: 'events', PEOPLE: 'people',
+            ITEMS: 'items', COMMITMENTS: 'commitments', WORLD: 'world', PERCEPTIONS: 'perceptions' },
+    });
+}
+
+test('record token detail traces only final, visible template output and is lazy', async () => {
+    const { scope, settings, add } = await setup();
+    settings.summarization.summaryContentTemplate = '{{#sumiSummaryPlot}}{{value}}{{/sumiSummaryPlot}}{{#sumiSummaryQuotes}}{{text}}{{/sumiSummaryQuotes}}';
+    settings.summarization.summaryOutputSections = { quotes: false };
+    const a = await scope.addSummaryRecord({
+        startId: 0, endId: 9,
+        structuredSummary: { version: 5, data: normalizeStructuredSummaryData({
+            plot: ['Story'], quotes: [{ speaker: 'A', text: 'Hidden quote' }],
+        }) },
+    });
+    const recalled = await add('Trim this', 10, 19);
+    const { buildRenderedBlocks } = await loadRecordContextComposer(scope);
+    const blocks = buildRenderedBlocks([{ kind: 'records', enabled: true,
+        entryTemplate: '{{sumiRecordContent}}\n{{sumiRecordContent}}' }], [a, recalled], {},
+    { retrievedRecordIds: [recalled.id] });
+    const calls = [];
+    const result = composeAtomicContext(blocks, 12, text => text.length, {
+        countSectionTokens: async text => { calls.push(text); return text.length; },
+    });
+    const stats = result.blocks[0].recordTokenBreakdown;
+    assert.equal(result.content, 'Story\nStory');
+    assert.equal(result.outputTokenCount, 11);
+    assert.equal(stats.longTerm, 0);
+    assert.deepEqual(calls, []);
+    const first = stats.getSections();
+    assert.equal(stats.getSections(), first);
+    assert.deepEqual(await first, { always: { plot: 12 }, longTerm: {} });
+    assert.deepEqual(calls, ['Story\n\nStory']);
+    assert.equal(result.content, 'Story\nStory');
+});
+
+test('segmented recall splits compact output and recalled bodies without guessing legacy sections', async () => {
+    const { scope, add } = await setup();
+    const a = await add('Original A', 0, 9);
+    const b = await add('Original B', 10, 19);
+    const legacy = await scope.addSummaryRecord({ content: 'Old prose', startId: 20, endId: 29 });
+    await scope.addCompressedSummaryRecord({ sourceRecordIds: [a.id, b.id], compressionData: compact([a, b]) });
+    const recalled = resolveSegmentedRecall(scope.getSummaryRecords(), [{ record: a, pinned: true }]);
+    const { buildRenderedBlocks } = await loadRecordContextComposer(scope);
+    const build = entryTemplate => buildRenderedBlocks([{ kind: 'records', enabled: true, entryTemplate }],
+        recalled.records, {}, recalled);
+    const full = composeAtomicContext(build('{{sumiRecordContent}}'), Infinity, text => text.length);
+    const stats = full.blocks[0].recordTokenBreakdown;
+    assert.match(full.content, /Original A/);
+    assert.match(full.content, new RegExp(`compact ${b.id}`));
+    assert.doesNotMatch(full.content, /Original B/);
+    assert.equal(stats.longTerm, stats.pinned);
+    assert.deepEqual(await stats.getSections(), {
+        always: { plot: `- compact ${b.id}`.length, other: legacy.content.length },
+        longTerm: { plot: '- Original A'.length },
+    });
+    const rangeOnly = composeAtomicContext(build('#{{sumiRecordStartId}}'), Infinity, text => text.length);
+    assert.deepEqual(await rangeOnly.blocks[0].recordTokenBreakdown.getSections(), { always: {}, longTerm: {} });
 });
 
 test('summary save failure preserves a concurrent translation', async () => {

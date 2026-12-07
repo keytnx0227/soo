@@ -1,11 +1,11 @@
-import { getTokenCount } from '../../../../../scripts/tokenizers.js';
+import { getTokenCount, getTokenCountAsync } from '../../../../../scripts/tokenizers.js';
 import { getSettings, SUMMARY_CONTEXT_BLOCK_KINDS } from '../core/settings.js';
 import { getLlmVisibleAtlasProjection } from '../memory/atlas-projection-service.js';
 import { getPeopleRetrievalMetadata } from '../memory/atlas-metadata.js';
 import { formatFeelings } from '../memory/people-feelings.js';
 import { evaluatePeopleRetrieval } from '../memory/people-retrieval.js';
 import { evaluateWorldRetrieval } from '../memory/world-retrieval.js';
-import { getActiveSummaryRecords } from './summary-store.js';
+import { getActiveSummaryRecords, getRecordOutputSectionChunks } from './summary-store.js';
 import { compareRecordPosition, recordRangeLabel } from './record-placement.js';
 import { composeAtomicContext } from './context-block-trimmer.js';
 
@@ -46,7 +46,7 @@ export function buildContextBlockComposition(budget = Infinity, {
             worldRetrieval,
         },
     );
-    return composeAtomicContext(sourceBlocks, budget, getTokenCount);
+    return composeAtomicContext(sourceBlocks, budget, getTokenCount, { countSectionTokens: getTokenCountAsync });
 }
 
 export function buildRenderedBlocks(blockSettings, records, atlas, {
@@ -78,6 +78,7 @@ export function buildRenderedBlocks(blockSettings, records, atlas, {
                 label: recordRangeLabel(record),
                 retrieved: retrievedIds.has(String(record.id)),
                 pinned: pinnedIds.has(String(record.id)),
+                record,
                 values: {
                     sumiRecordStartId: record.startId ?? 'supplement',
                     sumiRecordEndId: record.endId ?? 'supplement',
@@ -130,6 +131,11 @@ export function buildRenderedBlocks(blockSettings, records, atlas, {
             pinned: Boolean(unit.pinned),
             priority: Number(unit.priority) || 0,
             content: renderTemplate(block.entryTemplate, unit.values),
+            ...(unit.record ? {
+                recordContent: unit.record.content,
+                recordContentCopies: String(block.entryTemplate || '').split('{{sumiRecordContent}}').length - 1,
+                getSectionChunks: () => getRecordOutputSectionChunks(unit.record),
+            } : {}),
         })).filter(unit => unit.content),
     }));
 }

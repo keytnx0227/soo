@@ -228,7 +228,7 @@ try {
             });
             settings.translation = { provider: 'mock', targetLanguage: 'ko' };
             Object.assign(scope, load('translation/atlas-translation-service.js', ['getValidAtlasTranslation', 'translateAtlasEntity'], scope));
-            Object.assign(scope, load('ui/token-usage-view.js', ['renderTokenUsageBar'], scope));
+            Object.assign(scope, load('ui/token-usage-view.js', ['bindRecordSectionBreakdown', 'renderTokenUsageBar'], scope));
             Object.assign(scope, load('memory/perception-memory-view.js', ['showPerceptionUpdateEditor', 'renderPerceptionMemory', 'bindPerceptionMemoryView'], scope));
             Object.assign(scope, load('memory/atlas-fullscreen-view.js', ['bindAtlasFullscreenView'], {
                 ...scope, bindManualAtlasEntryButtons() {},
@@ -320,9 +320,26 @@ try {
                     getCompressionContentTemplatePreset: () => 'default',
                     COMPRESSION_CONTENT_TEMPLATE_PRESETS: { default: { label: '기본 형식' }, concise: { label: '간결한 형식' } },
                 }).renderCompressionTemplateSettings(root);
-                const { renderSummaryRecord } = load('records/records-view.js', ['renderSummaryRecord'], {
+                const tokenFixture = {
+                    enabled: true, sourceUnitCount: 2, outputTokenCount: 62, budget: 100, content: 'fixture output',
+                    blocks: [{ enabled: true, name: '시간순 요약 레코드', kind: 'records', outputTokenCount: 62,
+                        recordTokenBreakdown: {
+                            always: 40, longTerm: 20, pinned: 10,
+                            getSections: async () => {
+                                window.recordTokenDetailCalls = (window.recordTokenDetailCalls || 0) + 1;
+                                return { always: { plot: 27, continuity: 8 }, longTerm: { quotes: 15 } };
+                            },
+                        },
+                    }],
+                };
+                const { renderSummaryRecord, renderSummaryContextTokenUsage, showSummaryContextPreview } = load('records/records-view.js',
+                    ['renderSummaryRecord', 'renderSummaryContextTokenUsage', 'showSummaryContextPreview'], {
                     ...scope, renderRecordMemoryUpdateBadge: () => '', renderRecordTagSummary: () => '',
+                    buildSummaryContextDetails: () => tokenFixture,
+                    renderLongTermRetrievalPreview: () => '',
                 });
+                window.renderRecordTokenFixture = () => renderSummaryContextTokenUsage(root, tokenFixture);
+                window.openTokenPreviewFixture = () => { void showSummaryContextPreview(); };
                 root.querySelector('#stsm-record-list').innerHTML = renderSummaryRecord({
                     id: 'preview', type: 'summary', startId: 64, endId: 79, userEditedAt: '2026-12-04',
                     content: '두 사람은 해가 진 뒤 온실에서 다시 만났다.\n연락이 끊겼던 이유를 나누고, 다음 날 항구로 함께 가기로 했다.\n\n주요 대사\n“이번에는 먼저 알려줄게.”',
@@ -1170,6 +1187,29 @@ try {
         const card = main.locator('.stsm-record');
         assert.equal(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
         await page.screenshot({ path: fileURLToPath(new URL(`refresh-records-${width}.png`, output)), fullPage: true });
+        await page.evaluate(() => window.renderRecordTokenFixture());
+        const checkTokenSections = async container => {
+            const breakdown = container.locator('.stsm-token-breakdown');
+            await breakdown.locator(':scope > summary').click();
+            const sections = breakdown.locator('.stsm-record-section-breakdown');
+            const calls = await page.evaluate(() => window.recordTokenDetailCalls || 0);
+            assert.equal(await sections.evaluate(el => el.open), false);
+            assert.equal(await sections.locator('.stsm-record-section-group').count(), 0);
+            await sections.locator('summary').click();
+            const rows = sections.locator('.stsm-record-section-group');
+            await rows.nth(1).getByText('주요 대사', { exact: true }).waitFor();
+            assert.match(await rows.first().innerText(), /상시기억[\s\S]+플롯[\s\S]+27[\s\S]+67.5%/);
+            assert.match(await rows.nth(1).innerText(), /장기기억[\s\S]+주요 대사[\s\S]+15[\s\S]+75.0%/);
+            assert.deepEqual(await rows.evaluateAll(groups => groups.map(group => group.scrollWidth <= group.clientWidth + 1)), [true, true]);
+            assert.equal(await page.evaluate(() => window.recordTokenDetailCalls), calls + 1);
+        };
+        await checkTokenSections(main);
+        await page.screenshot({ path: fileURLToPath(new URL(`record-token-sections-${width}.png`, output)), fullPage: true });
+        await page.evaluate(() => window.openTokenPreviewFixture());
+        const tokenPreview = page.locator('.stsm-prompt-preview');
+        await checkTokenSections(tokenPreview);
+        assert.equal(await tokenPreview.locator('textarea').inputValue(), 'fixture output');
+        await page.locator('.test-popup:has(.stsm-prompt-preview) .test-submit').click();
         await main.getByRole('tab', { name: '요약 설정' }).click();
         await contents.locator('summary').click();
         await contents.getByRole('button', { name: '압축 요약 레코드 내용 형식', exact: true }).click();

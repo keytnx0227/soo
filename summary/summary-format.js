@@ -788,8 +788,9 @@ export function renderStructuredSummary(summary, {
     endId,
     template = DEFAULT_SUMMARY_CONTENT_TEMPLATE,
     outputSections = DEFAULT_SUMMARY_OUTPUT_SECTIONS,
+    sectionChunks,
 }) {
-    return renderSummaryContentTemplate(template, applyOutputSections(summary, outputSections), { startId, endId });
+    return renderSummaryContentTemplate(template, applyOutputSections(summary, outputSections), { startId, endId, sectionChunks });
 }
 
 function applyOutputSections(summary, outputSections) {

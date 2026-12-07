@@ -992,14 +992,23 @@ function getRecordRenderSettings() {
     };
 }
 
-function renderRecordContent(record, settings) {
+export function getRecordOutputSectionChunks(record) {
+    if (record.legacyContent || (!record.compactData && !record.compression?.data && !record.structuredSummary?.data)) return null;
+    const chunks = [];
+    const content = renderRecordContent(record, getRecordRenderSettings(), chunks);
+    return content === record.content ? chunks : null;
+}
+
+function renderRecordContent(record, settings, sectionChunks) {
     if (record.legacyContent) return record.legacyContent;
-    if (record.compression?.data) {
-        return renderCompressionSummary(record.compression.data, {
+    const compressed = record.compactData || record.compression?.data;
+    if (compressed) {
+        return renderCompressionSummary(compressed, {
             startId: record.startId,
             endId: record.endId,
             template: settings.compressionTemplate,
             outputSections: settings.compressionOutputSections,
+            sectionChunks,
         });
     }
     if (record.structuredSummary?.data) {
@@ -1008,6 +1017,7 @@ function renderRecordContent(record, settings) {
             endId: record.endId,
             template: settings.summaryTemplate,
             outputSections: settings.summaryOutputSections,
+            sectionChunks,
         });
     }
     return '';
