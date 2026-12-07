@@ -49,8 +49,10 @@ async function openRangeDeletionPopup(root, onApplied) {
                 </select>
             </label>
         </div>
-        <div class="stsm-range-deletion-selection">시작 레코드와 끝 레코드를 선택해주세요.</div>
-        <p class="stsm-range-deletion-help">두 레코드를 포함해 ID가 낮은 순으로 그 사이에 있는 현재 탭의 레코드를 선택합니다.</p>
+        <div class="stsm-range-deletion-guidance">
+            <div class="stsm-range-deletion-selection" role="status">시작 레코드와 끝 레코드를 선택해주세요.</div>
+            <p class="stsm-range-deletion-help">두 레코드를 포함해 ID가 낮은 순으로 그 사이에 있는 현재 탭의 레코드를 선택합니다.</p>
+        </div>
         <details class="stsm-range-deletion-inline-preview">
             <summary>삭제 범위 미리보기</summary>
             <div class="stsm-range-deletion-inline-content">

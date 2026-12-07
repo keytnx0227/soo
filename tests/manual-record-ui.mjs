@@ -12,6 +12,7 @@ for (const name of [
     'summary/summary-format.js', 'memory/people-feelings.js', 'memory/people-feelings-view.js',
     'records/structured-editor-order.js', 'records/structured-summary-editor.js', 'records/records-view.js',
     'records/summary-combined-reading-view.js',
+    'records/range-deletion-view.js',
     'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'memory/atlas-editor.js', 'ui/popup-template.js',
     'ui/legacy-popup-layout.js', 'ui/appearance.js',
     'summary/compression-view.js',
@@ -357,6 +358,14 @@ try {
                 });
                 window.renderRecordTokenFixture = () => renderSummaryContextTokenUsage(root, tokenFixture);
                 window.openTokenPreviewFixture = () => { void showSummaryContextPreview(); };
+                const { openRangeDeletionPopup } = load('records/range-deletion-view.js', ['openRangeDeletionPopup'], {
+                    ...scope,
+                    getSummaryRecordIndex: () => [
+                        { id: 'first', startId: 0, endId: 9 },
+                        { id: 'last', startId: 10, endId: 19 },
+                    ],
+                });
+                window.openRangeDeletionFixture = () => { void openRangeDeletionPopup(root); };
                 root.querySelector('#stsm-record-list').innerHTML = renderSummaryRecord({
                     id: 'preview', type: 'summary', startId: 64, endId: 79, userEditedAt: '2026-12-04',
                     content: '두 사람은 해가 진 뒤 온실에서 다시 만났다.\n연락이 끊겼던 이유를 나누고, 다음 날 항구로 함께 가기로 했다.\n\n주요 대사\n“이번에는 먼저 알려줄게.”',
@@ -652,6 +661,23 @@ try {
         await page.evaluate(() => window.openTokenPreviewFixture());
         const combinedPreviewMarkup = await page.locator('.stsm-summary-combined-preview').evaluate(el => el.outerHTML);
         await page.locator('.test-popup:has(.stsm-summary-combined-preview) .test-submit').click();
+        await page.evaluate(() => window.openRangeDeletionFixture());
+        const deleteRange = page.locator('.stsm-range-deletion-popup');
+        const selectionNote = deleteRange.getByRole('status');
+        assert.equal(await selectionNote.innerText(), '시작 레코드와 끝 레코드를 선택해주세요.');
+        assert.equal(await deleteRange.locator('.stsm-range-deletion-guidance').evaluate(el => {
+            const [selection, help] = el.children;
+            const title = el.closest('.stsm-range-deletion-popup').querySelector('.stsm-section-title');
+            return getComputedStyle(selection).fontSize === '13px' && getComputedStyle(help).fontSize === '12px'
+                && parseFloat(getComputedStyle(title).fontSize) > 13
+                && help.getBoundingClientRect().top - selection.getBoundingClientRect().bottom <= 5
+                && el.scrollWidth <= el.clientWidth + 1;
+        }), true, 'range deletion guidance stays compact and fits the popup');
+        await page.screenshot({ path: fileURLToPath(new URL(`range-delete-guidance-${width}.png`, output)), animations: 'disabled' });
+        await deleteRange.getByLabel('시작 레코드').selectOption('first');
+        await deleteRange.getByLabel('끝 레코드').selectOption('last');
+        assert.match(await selectionNote.innerText(), /2개가 선택되었습니다/);
+        await page.locator('.test-popup:has(.stsm-range-deletion-popup) .test-submit').click();
         await page.evaluate(() => window.openWorldEditor());
         const atlasEditor = page.locator('.stsm-atlas-editor');
         await atlasEditor.getByRole('heading', { name: '세계 설정 직접 수정' }).waitFor();

@@ -4211,7 +4211,22 @@
     display: none;
 }
 
-.stsm-range-deletion-help,
+.stsm-range-deletion-guidance {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.stsm-range-deletion-selection { font-size: 13px; }
+
+.stsm-range-deletion-help {
+    margin: 0;
+    font-size: 12px;
+    color: var(--stsm-muted, var(--SmartThemeBodyColor));
+}
+
 .stsm-range-deletion-warning {
     margin: 0;
     color: var(--SmartThemeQuoteColor);
