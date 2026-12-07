@@ -486,34 +486,38 @@ async function showSummaryContextPreview() {
             : '<div class="stsm-empty">토큰 제한 또는 레코드 포맷 설정으로 실제 전송 결과가 비어 있습니다.</div>';
         content.innerHTML = `
             <div class="stsm-field">
-                <div class="stsm-field stsm-summary-combined-info">
-                    <div class="stsm-summary-combined-heading">
-                        <span class="stsm-section-title">{{sumiSummary}} 미리보기</span>
-                        ${details.content ? `<div class="stsm-summary-combined-actions">
+                <div class="stsm-summary-combined-heading">
+                    <span class="stsm-section-title" title="{{sumiSummary}} 미리보기">합본</span>
+                    <div class="stsm-summary-combined-actions">
+                        ${details.content && readingBlocks.length ? `
+                            <button class="menu_button interactable stsm-summary-mode-toggle" type="button" aria-pressed="false">편하게 보기</button>
+                            <label class="stsm-summary-toc-button" title="목차 이동" hidden>
+                                <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
+                                <select class="stsm-summary-reading-toc" aria-label="합본 목차">
+                                    <option value="">목차 이동</option>
+                                    ${readingBlocks.map((block, index) => `<option value="${index}">${escapeHtml(block.name)}</option>`).join('')}
+                                </select>
+                            </label>` : ''}
+                        <details class="stsm-summary-combined-stats">
+                            <summary title="합본 토큰 정보" aria-label="합본 토큰 정보"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i></summary>
+                            <div class="stsm-field stsm-summary-combined-info">
+                                ${renderTokenUsageBar({
+                                    label: '요약 합본',
+                                    blocks: details.blocks || [],
+                                    used: details.outputTokenCount,
+                                    max: details.budget,
+                                    enabled: details.enabled,
+                                })}
+                                ${renderContextTokenStatus(details)}
+                                ${renderLongTermRetrievalPreview(details.retrieval)}
+                            </div>
+                        </details>
+                        ${details.content ? `
                             ${renderIconButton('preview-find', 'fa-magnifying-glass', '합본에서 찾기')}
                             ${renderIconButton('preview-copy', 'fa-copy', '합본 전체 복사')}
-                        </div>` : ''}
+                        ` : ''}
                     </div>
-                    ${renderTokenUsageBar({
-                        label: '요약 합본',
-                        blocks: details.blocks || [],
-                        used: details.outputTokenCount,
-                        max: details.budget,
-                        enabled: details.enabled,
-                    })}
-                    ${renderContextTokenStatus(details)}
-                    ${renderLongTermRetrievalPreview(details.retrieval)}
                 </div>
-                ${details.content && readingBlocks.length ? `<div class="stsm-summary-reading-toolbar">
-                    <div class="stsm-summary-reading-modes" role="group" aria-label="합본 보기 방식">
-                        <button class="menu_button interactable" data-preview-mode="raw" aria-pressed="true" type="button">원문</button>
-                        <button class="menu_button interactable" data-preview-mode="reading" aria-pressed="false" type="button">편하게 보기</button>
-                    </div>
-                    <select class="text_pole stsm-summary-reading-toc" aria-label="합본 목차" hidden>
-                        <option value="">목차 이동</option>
-                        ${readingBlocks.map((block, index) => `<option value="${index}">${escapeHtml(block.name)}</option>`).join('')}
-                    </select>
-                </div>` : ''}
                 ${details.content ? `<div class="stsm-summary-combined-search" hidden>
                     <input class="text_pole" type="search" aria-label="합본 검색어" placeholder="합본에서 찾기" />
                     <span role="status"></span>
@@ -523,6 +527,17 @@ async function showSummaryContextPreview() {
                 ${preview}
             </div>
         `;
+        const stats = content.querySelector('.stsm-summary-combined-stats');
+        content.addEventListener('pointerdown', event => {
+            if (stats.open && !stats.contains(event.target)) stats.open = false;
+        });
+        stats.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !stats.open) return;
+            event.preventDefault();
+            event.stopPropagation();
+            stats.open = false;
+            stats.querySelector('summary').focus();
+        });
         if (details.content) bindSummaryPreviewActions(content, details.content, readingBlocks);
     }
 
@@ -543,7 +558,7 @@ function bindSummaryPreviewActions(content, text, blocks) {
     const find = content.querySelector('.stsm-record-preview-find');
     const previous = toolbar.querySelector('.stsm-record-preview-previous');
     const next = toolbar.querySelector('.stsm-record-preview-next');
-    const modes = content.querySelectorAll('[data-preview-mode]');
+    const toggleMode = content.querySelector('.stsm-summary-mode-toggle');
     const toc = content.querySelector('.stsm-summary-reading-toc');
     const scrollPositions = { raw: 0, reading: 0 };
     let mode = 'raw';
@@ -597,15 +612,14 @@ function bindSummaryPreviewActions(content, text, blocks) {
             find.focus();
         }
     };
-    for (const button of modes) button.addEventListener('click', () => {
-        const nextMode = button.dataset.previewMode;
-        if (nextMode === mode) return;
+    toggleMode?.addEventListener('click', () => {
         scrollPositions[mode] = body.scrollTop;
-        mode = nextMode;
+        mode = mode === 'raw' ? 'reading' : 'raw';
         const readable = mode === 'reading';
         body.classList.toggle('stsm-summary-combined-readable', readable);
-        toc.hidden = !readable;
-        for (const option of modes) option.setAttribute('aria-pressed', String(option === button));
+        toc.parentElement.hidden = !readable;
+        toggleMode.setAttribute('aria-pressed', String(readable));
+        toggleMode.textContent = readable ? '원문 보기' : '편하게 보기';
         if (readable) {
             reading ??= createSummaryReadingView(blocks);
             body.replaceChildren(reading.root);

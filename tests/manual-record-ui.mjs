@@ -1188,7 +1188,7 @@ try {
                     text.scrollTop = 0;
                     return result;
                 });
-                assert.ok(combinedLayout.gap >= 0 && combinedLayout.gap <= 12 && combinedLayout.textHeight > combinedLayout.dialogHeight / 2
+                assert.ok(combinedLayout.gap >= 0 && combinedLayout.gap <= 12 && combinedLayout.textHeight > combinedLayout.dialogHeight * 0.75
                     && combinedLayout.scroll > 0 && combinedLayout.footerStable && combinedLayout.overflow <= 1,
                 `combined text fills the space above the footer and scrolls independently: ${JSON.stringify(combinedLayout)}`);
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`combined-preview-expanded-${width}.png`, output)), animations: 'disabled' });
@@ -1197,11 +1197,13 @@ try {
                     const text = el.querySelector('.stsm-summary-combined-text');
                     const footer = el.querySelector('.popup-controls');
                     const footerTop = footer.getBoundingClientRect().top;
+                    const textHeight = text.clientHeight;
+                    info.closest('details').open = true;
                     const extraDetails = document.createElement('div');
                     extraDetails.textContent = 'Additional token details. '.repeat(300);
                     info.append(extraDetails);
                     info.scrollTop = info.scrollHeight;
-                    return info.scrollTop > 0 && text.clientHeight > el.clientHeight / 3
+                    return info.scrollTop > 0 && text.clientHeight === textHeight
                         && footer.getBoundingClientRect().top === footerTop;
                 }), true, 'expanded statistics cannot crowd out the preview text or footer');
                 await dialog.evaluate(el => {
@@ -1286,11 +1288,18 @@ try {
         await page.screenshot({ path: fileURLToPath(new URL(`record-token-sections-${width}.png`, output)), fullPage: true });
         await page.evaluate(() => window.openTokenPreviewFixture());
         const tokenPreview = page.locator('.stsm-prompt-preview');
-        await checkTokenSections(tokenPreview);
         const previewBody = tokenPreview.locator('.stsm-summary-combined-text');
+        const previewHeight = () => previewBody.evaluate(el => el.clientHeight);
+        const stats = tokenPreview.locator('.stsm-summary-combined-stats');
+        const originalHeight = await previewHeight();
+        assert.equal(await stats.evaluate(el => el.open), false);
+        await stats.locator(':scope > summary').click();
+        await checkTokenSections(tokenPreview);
+        assert.equal(await previewHeight(), originalHeight, 'opening token stats does not shrink the reading area');
         const original = await previewBody.textContent();
         const findPreview = tokenPreview.getByRole('button', { name: '합본에서 찾기' });
         await findPreview.click();
+        assert.equal(await stats.evaluate(el => el.open), false);
         const query = tokenPreview.getByRole('searchbox', { name: '합본 검색어' });
         assert.equal(await query.evaluate(el => el === document.activeElement), true);
         const searchStatus = tokenPreview.locator('.stsm-summary-combined-search [role="status"]');
@@ -1301,7 +1310,11 @@ try {
         assert.equal(await searchStatus.innerText(), '2 / 2');
         assert.equal(await previewBody.locator('mark').innerText(), 'FIXTURE');
         assert.ok(await previewBody.evaluate(el => el.scrollTop > 0), 'jump to the distant match scrolls the preview');
+        const withSearch = await previewHeight();
         await tokenPreview.getByRole('button', { name: '편하게 보기' }).click();
+        assert.equal(await previewHeight(), withSearch, 'mode and contents controls fit without an extra row');
+        assert.equal(await tokenPreview.getByRole('button', { name: '원문 보기' }).evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+            true, 'the mode label is not clipped by icon button sizing');
         const headings = previewBody.locator('.stsm-summary-reading-block > h3');
         assert.deepEqual(await headings.allTextContents(), ['시간순 요약 레코드', '인물 도감']);
         assert.equal(await headings.evaluateAll(items => new Set(items.map(el => getComputedStyle(el).borderInlineStartColor)).size), 2);
@@ -1330,7 +1343,7 @@ try {
         await toc.selectOption('0');
         await page.screenshot({ path: fileURLToPath(new URL(`combined-reading-${width}.png`, output)), animations: 'disabled' });
         await page.emulateMedia({ reducedMotion: null });
-        await tokenPreview.getByRole('button', { name: '원문', exact: true }).click();
+        await tokenPreview.getByRole('button', { name: '원문 보기', exact: true }).click();
         assert.equal(await toc.isVisible(), false);
         assert.equal(await previewBody.textContent(), original);
         assert.equal(await previewBody.locator('b').count(), 0, 'summary markup remains literal');
