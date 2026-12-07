@@ -15,6 +15,7 @@ export function buildContextBlockComposition(budget = Infinity, {
     pinnedRecordIds = [],
     messages = SillyTavern.getContext().chat,
     blockKinds = null,
+    includePreviewBlocks = false,
 } = {}) {
     const settings = getSettings().summarization;
     const atlas = getLlmVisibleAtlasProjection();
@@ -47,7 +48,7 @@ export function buildContextBlockComposition(budget = Infinity, {
             worldRetrieval,
         },
     );
-    return composeAtomicContext(sourceBlocks, budget, getTokenCount, { countSectionTokens: getTokenCountAsync });
+    return composeAtomicContext(sourceBlocks, budget, getTokenCount, { countSectionTokens: getTokenCountAsync, includePreviewBlocks });
 }
 
 export function buildRenderedBlocks(blockSettings, records, atlas, {

@@ -26,6 +26,7 @@ import { renderExtensionControls } from '../ui/extension-status-view.js';
 import { renderRecordSearchControls } from '../ui/popup-template.js';
 import { renderLongTermRetrievalPreview } from '../memory/long-term-retrieval-view.js';
 import { openMemoryConversation } from '../memory/conversation-view.js';
+import { createSummaryReadingView } from './summary-combined-reading-view.js';
 
 export function bindRecordsView(root, bindRecordEvents, initialContextDetails = null) {
     root.querySelector('#stsm-memory-conversation').addEventListener('click', () => {
@@ -459,7 +460,8 @@ export function refreshSummaryRecordSourceStates(root) {
 }
 
 async function showSummaryContextPreview() {
-    const details = buildSummaryContextDetails();
+    const details = buildSummaryContextDetails({ includePreviewBlocks: true });
+    const readingBlocks = details.previewBlocks || [];
     const content = document.createElement('div');
     content.className = 'stsm-prompt-preview stsm-summary-combined-preview';
 
@@ -480,7 +482,7 @@ async function showSummaryContextPreview() {
         `;
     } else {
         const preview = details.content
-            ? '<pre class="stsm-summary-combined-text" tabindex="0" aria-label="요약 합본 본문"></pre>'
+            ? '<div class="stsm-summary-combined-text" tabindex="0" aria-label="요약 합본 본문"></div>'
             : '<div class="stsm-empty">토큰 제한 또는 레코드 포맷 설정으로 실제 전송 결과가 비어 있습니다.</div>';
         content.innerHTML = `
             <div class="stsm-field">
@@ -502,6 +504,16 @@ async function showSummaryContextPreview() {
                     ${renderContextTokenStatus(details)}
                     ${renderLongTermRetrievalPreview(details.retrieval)}
                 </div>
+                ${details.content && readingBlocks.length ? `<div class="stsm-summary-reading-toolbar">
+                    <div class="stsm-summary-reading-modes" role="group" aria-label="합본 보기 방식">
+                        <button class="menu_button interactable" data-preview-mode="raw" aria-pressed="true" type="button">원문</button>
+                        <button class="menu_button interactable" data-preview-mode="reading" aria-pressed="false" type="button">편하게 보기</button>
+                    </div>
+                    <select class="text_pole stsm-summary-reading-toc" aria-label="합본 목차" hidden>
+                        <option value="">목차 이동</option>
+                        ${readingBlocks.map((block, index) => `<option value="${index}">${escapeHtml(block.name)}</option>`).join('')}
+                    </select>
+                </div>` : ''}
                 ${details.content ? `<div class="stsm-summary-combined-search" hidden>
                     <input class="text_pole" type="search" aria-label="합본 검색어" placeholder="합본에서 찾기" />
                     <span role="status"></span>
@@ -511,7 +523,7 @@ async function showSummaryContextPreview() {
                 ${preview}
             </div>
         `;
-        if (details.content) bindSummaryPreviewActions(content, details.content);
+        if (details.content) bindSummaryPreviewActions(content, details.content, readingBlocks);
     }
 
     bindRecordSectionBreakdown(content, details.blocks);
@@ -523,7 +535,7 @@ async function showSummaryContextPreview() {
     }).show();
 }
 
-function bindSummaryPreviewActions(content, text) {
+function bindSummaryPreviewActions(content, text, blocks) {
     const body = content.querySelector('.stsm-summary-combined-text');
     const toolbar = content.querySelector('.stsm-summary-combined-search');
     const input = toolbar.querySelector('input');
@@ -531,6 +543,11 @@ function bindSummaryPreviewActions(content, text) {
     const find = content.querySelector('.stsm-record-preview-find');
     const previous = toolbar.querySelector('.stsm-record-preview-previous');
     const next = toolbar.querySelector('.stsm-record-preview-next');
+    const modes = content.querySelectorAll('[data-preview-mode]');
+    const toc = content.querySelector('.stsm-summary-reading-toc');
+    const scrollPositions = { raw: 0, reading: 0 };
+    let mode = 'raw';
+    let reading = null;
     let matches = [];
     let selected = 0;
     let matchLength = 0;
@@ -540,15 +557,17 @@ function bindSummaryPreviewActions(content, text) {
         const index = matches[selected];
         status.textContent = matches.length ? `${selected + 1} / ${matches.length}` : input.value ? '결과 없음' : '';
         previous.disabled = next.disabled = matches.length < 2;
-        if (index === undefined) {
-            body.textContent = text;
-            body.scrollTop = scrollTop;
-            return;
+        let mark = null;
+        if (mode === 'reading') {
+            mark = reading.highlight(index, matchLength);
+        } else if (index === undefined) body.textContent = text;
+        else {
+            mark = document.createElement('mark');
+            mark.textContent = text.slice(index, index + matchLength);
+            body.replaceChildren(text.slice(0, index), mark, text.slice(index + matchLength));
         }
-        const mark = document.createElement('mark');
-        mark.textContent = text.slice(index, index + matchLength);
-        body.replaceChildren(text.slice(0, index), mark, text.slice(index + matchLength));
         body.scrollTop = scrollTop;
+        if (!mark) return;
         const match = mark.getBoundingClientRect();
         const bounds = body.getBoundingClientRect();
         if (match.top < bounds.top || match.bottom > bounds.bottom) {
@@ -578,6 +597,31 @@ function bindSummaryPreviewActions(content, text) {
             find.focus();
         }
     };
+    for (const button of modes) button.addEventListener('click', () => {
+        const nextMode = button.dataset.previewMode;
+        if (nextMode === mode) return;
+        scrollPositions[mode] = body.scrollTop;
+        mode = nextMode;
+        const readable = mode === 'reading';
+        body.classList.toggle('stsm-summary-combined-readable', readable);
+        toc.hidden = !readable;
+        for (const option of modes) option.setAttribute('aria-pressed', String(option === button));
+        if (readable) {
+            reading ??= createSummaryReadingView(blocks);
+            body.replaceChildren(reading.root);
+        } else body.textContent = text;
+        body.scrollTop = scrollPositions[mode];
+        renderMatch();
+    });
+    toc?.addEventListener('change', () => {
+        if (toc.value === '') return;
+        const section = reading?.sections[Number(toc.value)];
+        if (section) body.scrollTo({
+            top: body.scrollTop + section.getBoundingClientRect().top - body.getBoundingClientRect().top - 6,
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        });
+        toc.value = '';
+    });
     find.setAttribute('aria-expanded', 'false');
     find.addEventListener('click', () => showSearch(toolbar.hidden));
     input.addEventListener('input', event => { if (!event.isComposing) refresh(); });

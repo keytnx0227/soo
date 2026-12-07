@@ -100,7 +100,7 @@ export function buildSummaryContext() {
     return buildSummaryContextDetails().content;
 }
 
-export function buildSummaryContextDetails() {
+export function buildSummaryContextDetails({ includePreviewBlocks = false } = {}) {
     const settings = getSettings().summarization;
     if (!isExtensionEnabled()) {
         return createContextDetails({
@@ -155,6 +155,7 @@ export function buildSummaryContextDetails() {
             pinnedRecordIds: resolved.pinnedRecordIds,
             messages: contextMessages,
             blockKinds,
+            includePreviewBlocks,
         });
         const omittedRetrieved = composition.omittedUnits
             .filter(unit => unit.retrieved)

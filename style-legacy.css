@@ -3724,6 +3724,83 @@
 }
 .stsm-summary-combined-text mark { color: #2e230e; background: #f4d98d; }
 
+.stsm-summary-reading-toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+}
+.stsm-summary-reading-modes {
+    display: inline-flex;
+    gap: 3px;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--stsm-bg, var(--black10a));
+}
+.stsm-summary-reading-modes > .menu_button {
+    --stsm-control-bg: transparent;
+    width: auto;
+    min-width: 0;
+    min-height: 26px;
+    margin: 0;
+    padding: 3px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.stsm-summary-reading-modes > .menu_button[aria-pressed="true"] {
+    --stsm-control-bg: var(--stsm-surface);
+    background: var(--SmartThemeBorderColor);
+}
+.stsm-summary-reading-toc {
+    justify-self: end;
+    width: min(180px, 100%);
+    min-width: 0;
+    margin: 0;
+}
+.stsm-summary-reading-toc[hidden] { display: none; }
+.stsm-summary-combined-readable { overscroll-behavior: contain; }
+.stsm-summary-reading {
+    display: grid;
+    gap: 14px;
+    white-space: normal;
+    font: 13px/1.65 var(--stsm-font, system-ui, sans-serif);
+}
+.stsm-summary-reading-block {
+    --stsm-preview-section-color: #3685c5;
+    min-width: 0;
+}
+.stsm-summary-reading-block[data-kind="people"] { --stsm-preview-section-color: #329b80; }
+.stsm-summary-reading-block[data-kind="events"] { --stsm-preview-section-color: #d78728; }
+.stsm-summary-reading-block[data-kind="commitments"] { --stsm-preview-section-color: #d36778; }
+.stsm-summary-reading-block[data-kind="items"] { --stsm-preview-section-color: #aa70b5; }
+.stsm-summary-reading-block[data-kind="world"] { --stsm-preview-section-color: #879842; }
+.stsm-summary-reading-block[data-kind="perceptions"] { --stsm-preview-section-color: #3b9c9b; }
+.stsm-summary-reading-block > h3:first-child {
+    margin: 0;
+    padding: 6px 10px;
+    border-inline-start: 3px solid var(--stsm-preview-section-color);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--stsm-preview-section-color) 15%, transparent);
+    font-size: 13px;
+    font-weight: 670;
+    line-height: 1.4;
+}
+.stsm-summary-reading-entry,
+.stsm-summary-reading-boundary {
+    margin-inline: 10px;
+    padding-block: 8px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.stsm-summary-reading-entry + .stsm-summary-reading-entry {
+    border-block-start: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.stsm-summary-reading-boundary {
+    color: var(--stsm-muted, inherit);
+    font-size: 12px;
+}
+.stsm-summary-combined-readable { max-height: 65dvh; }
+
 .stsm-memory-chat {
     display: flex;
     flex-direction: column;

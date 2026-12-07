@@ -1,7 +1,7 @@
 const BLOCK_SEPARATOR = '\n\n';
 const ENTRY_SEPARATOR = '\n\n';
 
-export function composeAtomicContext(sourceBlocks, budget, countTokens, { countSectionTokens = countTokens } = {}) {
+export function composeAtomicContext(sourceBlocks, budget, countTokens, { countSectionTokens = countTokens, includePreviewBlocks = false } = {}) {
     const workingBlocks = sourceBlocks.map(block => ({ ...block, units: [...block.units] }));
     const full = renderBlocks(workingBlocks);
     const originalTokenCount = countTokens(full);
@@ -42,6 +42,11 @@ export function composeAtomicContext(sourceBlocks, budget, countTokens, { countS
     const content = renderBlocks(workingBlocks);
     return {
         content,
+        ...(includePreviewBlocks ? {
+            previewBlocks: workingBlocks.filter(block => block.enabled && block.units.length).map(block => ({
+                kind: block.kind, name: block.name, ...getBlockParts(block),
+            })).filter(block => block.prefix || block.entries.length || block.suffix),
+        } : {}),
         budget,
         originalTokenCount,
         outputTokenCount: countTokens(content),
@@ -228,9 +233,14 @@ function renderBlocks(blocks) {
 }
 
 function renderBlock(block) {
-    return [
-        String(block.prefixTemplate || '').trim(),
-        block.units.map(unit => unit.content).filter(Boolean).join(ENTRY_SEPARATOR),
-        String(block.suffixTemplate || '').trim(),
-    ].filter(Boolean).join(ENTRY_SEPARATOR);
+    const { prefix, entries, suffix } = getBlockParts(block);
+    return [prefix, ...entries, suffix].filter(Boolean).join(ENTRY_SEPARATOR);
+}
+
+function getBlockParts(block) {
+    return {
+        prefix: String(block.prefixTemplate || '').trim(),
+        entries: block.units.map(unit => unit.content).filter(Boolean),
+        suffix: String(block.suffixTemplate || '').trim(),
+    };
 }

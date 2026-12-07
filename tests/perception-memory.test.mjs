@@ -318,7 +318,7 @@ test('item, commitment and perception injection caps are independent and still o
         getSettings: () => settings, getLlmVisibleAtlasProjection: () => atlas,
         evaluatePeopleRetrieval: () => [], evaluateWorldRetrieval: () => [], getPeopleRetrievalMetadata: () => ({}),
     });
-    const options = { records: [], messages: [] };
+    const options = { records: [], messages: [], includePreviewBlocks: true };
     const limited = scope.buildContextBlockComposition(Infinity, options);
     assert.deepEqual(Array.from(limited.blocks, block => [block.kind, block.outputCount, block.budget]), [
         ['items', 1, 5], ['commitments', 1, 6], ['perceptions', 1, 5],
@@ -327,9 +327,14 @@ test('item, commitment and perception injection caps are independent and still o
         ['i1', 'block-budget'], ['c1', 'block-budget'], ['p2', 'block-budget'],
     ]);
     assert.equal(limited.content, '#\n\nI2\n\n#\n\nCbb\n\n#\n\nP1');
+    const joinPreview = result => result.previewBlocks.map(({ prefix, entries, suffix }) =>
+        [prefix, ...entries, suffix].filter(Boolean).join('\n\n')).join('\n\n');
+    assert.equal(joinPreview(limited), limited.content);
     const globallyLimited = scope.buildContextBlockComposition(limited.outputTokenCount - 1, options);
     assert.ok(globallyLimited.outputTokenCount < limited.outputTokenCount);
     assert.ok(globallyLimited.omittedUnits.some(unit => unit.reason === 'total-budget'));
+    assert.equal(joinPreview(globallyLimited), globallyLimited.content);
+    assert.equal(globallyLimited.previewBlocks.length, 2, 'an entirely omitted block does not appear in the reading view');
     settings.summarization.atlasInjectionMaxTokens = { items: null, commitments: null, perceptions: null };
     const unlimited = scope.buildContextBlockComposition(Infinity, options);
     assert.deepEqual(Array.from(unlimited.blocks, block => block.outputCount), [2, 2, 2]);

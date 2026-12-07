@@ -11,6 +11,7 @@ for (const name of [
     'core/utils.js', 'summary/record-placement.js', 'summary/summary-record-template.js',
     'summary/summary-format.js', 'memory/people-feelings.js', 'memory/people-feelings-view.js',
     'records/structured-editor-order.js', 'records/structured-summary-editor.js', 'records/records-view.js',
+    'records/summary-combined-reading-view.js',
     'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'memory/atlas-editor.js', 'ui/popup-template.js',
     'ui/legacy-popup-layout.js', 'ui/appearance.js',
     'summary/compression-view.js',
@@ -325,9 +326,15 @@ try {
                     getCompressionContentTemplatePreset: () => 'default',
                     COMPRESSION_CONTENT_TEMPLATE_PRESETS: { default: { label: '기본 형식' }, concise: { label: '간결한 형식' } },
                 }).renderCompressionTemplateSettings(root);
+                const previewBlocks = [
+                    { kind: 'records', name: '시간순 요약 레코드', prefix: '# Story',
+                        entries: ['fixture output [x]', 'A long line from the combined summary.\n'.repeat(120).trimEnd()] },
+                    { kind: 'people', name: '인물 도감', prefix: '# People', entries: ['FIXTURE [x] <b>literal</b>'] },
+                ];
                 const tokenFixture = {
                     enabled: true, sourceUnitCount: 2, outputTokenCount: 62, budget: 100,
-                    content: 'fixture output [x]\n' + 'A long line from the combined summary.\n'.repeat(120) + 'FIXTURE [x] <b>literal</b>',
+                    previewBlocks,
+                    content: previewBlocks.map(block => [block.prefix, ...block.entries].join('\n\n')).join('\n\n'),
                     blocks: [{ enabled: true, name: '시간순 요약 레코드', kind: 'records', outputTokenCount: 62,
                         recordTokenBreakdown: {
                             always: 40, longTerm: 20, pinned: 10,
@@ -344,6 +351,7 @@ try {
                     buildSummaryContextDetails: () => tokenFixture,
                     renderLongTermRetrievalPreview: () => '',
                     copyText: async text => { window.copiedTokenPreview = text; },
+                    ...load('records/summary-combined-reading-view.js', ['createSummaryReadingView']),
                 });
                 window.renderRecordTokenFixture = () => renderSummaryContextTokenUsage(root, tokenFixture);
                 window.openTokenPreviewFixture = () => { void showSummaryContextPreview(); };
@@ -1293,6 +1301,11 @@ try {
         assert.equal(await searchStatus.innerText(), '2 / 2');
         assert.equal(await previewBody.locator('mark').innerText(), 'FIXTURE');
         assert.ok(await previewBody.evaluate(el => el.scrollTop > 0), 'jump to the distant match scrolls the preview');
+        await tokenPreview.getByRole('button', { name: '편하게 보기' }).click();
+        const headings = previewBody.locator('.stsm-summary-reading-block > h3');
+        assert.deepEqual(await headings.allTextContents(), ['시간순 요약 레코드', '인물 도감']);
+        assert.equal(await headings.evaluateAll(items => new Set(items.map(el => getComputedStyle(el).borderInlineStartColor)).size), 2);
+        assert.equal(await previewBody.locator('[data-kind="people"] mark').innerText(), 'FIXTURE');
         await tokenPreview.getByRole('button', { name: '이전 결과' }).click();
         assert.equal(await searchStatus.innerText(), '1 / 2');
         await query.fill('[x]');
@@ -1305,6 +1318,20 @@ try {
         await query.press('Escape');
         assert.equal(await query.isVisible(), false);
         assert.equal(await findPreview.getAttribute('aria-expanded'), 'false');
+        const toc = tokenPreview.getByRole('combobox', { name: '합본 목차' });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await toc.selectOption('1');
+        assert.equal(await headings.last().evaluate(el => {
+            const parent = el.closest('.stsm-summary-combined-text');
+            const target = el.getBoundingClientRect();
+            const bounds = parent.getBoundingClientRect();
+            return parent.scrollTop > 0 && target.top >= bounds.top && target.bottom <= bounds.bottom;
+        }), true, 'the contents menu scrolls to the selected block');
+        await toc.selectOption('0');
+        await page.screenshot({ path: fileURLToPath(new URL(`combined-reading-${width}.png`, output)), animations: 'disabled' });
+        await page.emulateMedia({ reducedMotion: null });
+        await tokenPreview.getByRole('button', { name: '원문', exact: true }).click();
+        assert.equal(await toc.isVisible(), false);
         assert.equal(await previewBody.textContent(), original);
         assert.equal(await previewBody.locator('b').count(), 0, 'summary markup remains literal');
         await page.locator('.test-popup:has(.stsm-prompt-preview) .test-submit').click();
