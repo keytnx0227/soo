@@ -451,7 +451,7 @@ export function buildPopup({ theme = getVisualTheme(), onThemeChange = value => 
 
                 <details class="stsm-settings-group">
                     <summary>요약·도감 주입 설정</summary>
-                    <div class="stsm-settings-top-grid">
+                    <div class="stsm-settings-top-grid stsm-injection-settings-grid">
                         <label class="stsm-field">
                             <span>요약 주입 최대 토큰</span>
                             <input id="stsm-injection-max-tokens" class="text_pole" type="number" min="100" max="200000" step="100" />
@@ -460,14 +460,16 @@ export function buildPopup({ theme = getVisualTheme(), onThemeChange = value => 
                             <span>주요 사건 최대 토큰</span>
                             <input id="stsm-event-injection-max-tokens" class="text_pole" type="number" min="100" max="200000" step="100" />
                         </label>
-                        <label class="stsm-field" title="고정 여부와 사용자 검색 키워드 점수가 높은 인물부터 이 예산 안에 선발합니다.">
-                            <span>인물 도감 최대 토큰</span>
-                            <input id="stsm-person-injection-max-tokens" class="text_pole" type="number" min="100" max="100000" step="100" />
-                        </label>
-                        <label class="stsm-field" title="인물의 사용자 검색 키워드를 비교할 최근 채팅 메시지 수입니다.">
-                            <span>인물 검색 메시지 수</span>
-                            <input id="stsm-person-search-message-count" class="text_pole" type="number" min="1" max="100" step="1" />
-                        </label>
+                        <div class="stsm-person-injection-settings">
+                            <label class="stsm-field" title="고정 여부와 사용자 검색 키워드 점수가 높은 인물부터 이 예산 안에 선발합니다.">
+                                <span>인물 도감 최대 토큰</span>
+                                <input id="stsm-person-injection-max-tokens" class="text_pole" type="number" min="100" max="100000" step="100" />
+                            </label>
+                            <label class="stsm-field stsm-person-injection-subfield" title="인물의 사용자 검색 키워드를 비교할 최근 채팅 메시지 수입니다.">
+                                <span>인물 검색 메시지 수</span>
+                                <input id="stsm-person-search-message-count" class="text_pole" type="number" min="1" max="100" step="1" />
+                            </label>
+                        </div>
                         ${[['commitments', '서약장부'], ['items', '아이템 도감'], ['perceptions', '인식 도감']].map(([kind, label]) => `
                             <label class="stsm-field">
                                 <span>${label} 최대 토큰</span>

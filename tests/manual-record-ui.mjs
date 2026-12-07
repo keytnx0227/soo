@@ -917,6 +917,14 @@ try {
                         await hostPage.screenshot({ path: fileURLToPath(new URL(`workbench-output-controls-${width}.png`, output)), animations: 'disabled' });
                         const injectionSettings = hostPage.locator('.stsm-settings-group:has([data-atlas-injection-max-tokens])');
                         await injectionSettings.getByText('요약·도감 주입 설정', { exact: true }).click();
+                        assert.equal(await injectionSettings.locator('.stsm-person-injection-settings').evaluate(el => {
+                            const parent = el.querySelector('#stsm-person-injection-max-tokens').getBoundingClientRect();
+                            const child = el.querySelector('#stsm-person-search-message-count').getBoundingClientRect();
+                            const branch = getComputedStyle(el.querySelector('.stsm-person-injection-subfield > span'), '::before');
+                            return child.top > parent.bottom && child.left > parent.left
+                                && Math.abs(child.right - parent.right) <= 1
+                                && branch.borderInlineStartWidth === '1px' && branch.borderBlockEndWidth === '1px';
+                        }), true, 'person search is visually nested under its budget');
                         for (const name of ['서약장부', '아이템 도감', '인식 도감']) {
                             const input = injectionSettings.getByRole('spinbutton', { name: `${name} 최대 토큰` });
                             assert.equal(await input.getAttribute('placeholder'), '제한 없음');
