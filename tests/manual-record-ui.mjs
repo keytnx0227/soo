@@ -326,7 +326,8 @@ try {
                     COMPRESSION_CONTENT_TEMPLATE_PRESETS: { default: { label: '기본 형식' }, concise: { label: '간결한 형식' } },
                 }).renderCompressionTemplateSettings(root);
                 const tokenFixture = {
-                    enabled: true, sourceUnitCount: 2, outputTokenCount: 62, budget: 100, content: 'fixture output',
+                    enabled: true, sourceUnitCount: 2, outputTokenCount: 62, budget: 100,
+                    content: 'fixture output [x]\n' + 'A long line from the combined summary.\n'.repeat(120) + 'FIXTURE [x] <b>literal</b>',
                     blocks: [{ enabled: true, name: '시간순 요약 레코드', kind: 'records', outputTokenCount: 62,
                         recordTokenBreakdown: {
                             always: 40, longTerm: 20, pinned: 10,
@@ -342,6 +343,7 @@ try {
                     ...scope, renderRecordMemoryUpdateBadge: () => '', renderRecordTagSummary: () => '',
                     buildSummaryContextDetails: () => tokenFixture,
                     renderLongTermRetrievalPreview: () => '',
+                    copyText: async text => { window.copiedTokenPreview = text; },
                 });
                 window.renderRecordTokenFixture = () => renderSummaryContextTokenUsage(root, tokenFixture);
                 window.openTokenPreviewFixture = () => { void showSummaryContextPreview(); };
@@ -1161,13 +1163,12 @@ try {
                 await dialog.evaluate((el, markup) => {
                     el.classList.add('wide_dialogue_popup', 'large_dialogue_popup', 'vertical_scrolling_dialogue_popup');
                     el.querySelector('.popup-content').innerHTML = markup;
-                    el.querySelector('textarea').value = 'A long line from the combined summary.\n'.repeat(120);
                 }, combinedPreviewMarkup);
                 const combinedDialog = await dialog.boundingBox();
                 assert.equal(combinedDialog.width, fullscreenDialog.width, 'combined preview uses the expanded width');
                 assert.equal(combinedDialog.height, fullscreenDialog.height, 'combined preview uses the expanded height');
                 const combinedLayout = await dialog.evaluate(el => {
-                    const text = el.querySelector('textarea');
+                    const text = el.querySelector('.stsm-summary-combined-text');
                     const footer = el.querySelector('.popup-controls');
                     const content = el.querySelector('.popup-content');
                     const before = footer.getBoundingClientRect().top;
@@ -1185,7 +1186,7 @@ try {
                 await hostPage.screenshot({ path: fileURLToPath(new URL(`combined-preview-expanded-${width}.png`, output)), animations: 'disabled' });
                 assert.equal(await dialog.evaluate(el => {
                     const info = el.querySelector('.stsm-summary-combined-info');
-                    const text = el.querySelector('textarea');
+                    const text = el.querySelector('.stsm-summary-combined-text');
                     const footer = el.querySelector('.popup-controls');
                     const footerTop = footer.getBoundingClientRect().top;
                     const extraDetails = document.createElement('div');
@@ -1278,7 +1279,34 @@ try {
         await page.evaluate(() => window.openTokenPreviewFixture());
         const tokenPreview = page.locator('.stsm-prompt-preview');
         await checkTokenSections(tokenPreview);
-        assert.equal(await tokenPreview.locator('textarea').inputValue(), 'fixture output');
+        const previewBody = tokenPreview.locator('.stsm-summary-combined-text');
+        const original = await previewBody.textContent();
+        const findPreview = tokenPreview.getByRole('button', { name: '합본에서 찾기' });
+        await findPreview.click();
+        const query = tokenPreview.getByRole('searchbox', { name: '합본 검색어' });
+        assert.equal(await query.evaluate(el => el === document.activeElement), true);
+        const searchStatus = tokenPreview.locator('.stsm-summary-combined-search [role="status"]');
+        await query.fill('fixture');
+        assert.equal(await searchStatus.innerText(), '1 / 2');
+        assert.equal(await previewBody.locator('mark').innerText(), 'fixture');
+        await query.press('Enter');
+        assert.equal(await searchStatus.innerText(), '2 / 2');
+        assert.equal(await previewBody.locator('mark').innerText(), 'FIXTURE');
+        assert.ok(await previewBody.evaluate(el => el.scrollTop > 0), 'jump to the distant match scrolls the preview');
+        await tokenPreview.getByRole('button', { name: '이전 결과' }).click();
+        assert.equal(await searchStatus.innerText(), '1 / 2');
+        await query.fill('[x]');
+        assert.equal(await searchStatus.innerText(), '1 / 2', 'query metacharacters are treated literally');
+        await tokenPreview.getByRole('button', { name: '합본 전체 복사' }).click();
+        assert.equal(await page.evaluate(() => window.copiedTokenPreview), original);
+        await query.fill('missing');
+        assert.equal(await searchStatus.innerText(), '결과 없음');
+        assert.equal(await tokenPreview.getByRole('button', { name: '다음 결과' }).isDisabled(), true);
+        await query.press('Escape');
+        assert.equal(await query.isVisible(), false);
+        assert.equal(await findPreview.getAttribute('aria-expanded'), 'false');
+        assert.equal(await previewBody.textContent(), original);
+        assert.equal(await previewBody.locator('b').count(), 0, 'summary markup remains literal');
         await page.locator('.test-popup:has(.stsm-prompt-preview) .test-submit').click();
         await main.getByRole('tab', { name: '요약 설정' }).click();
         await contents.locator('summary').click();

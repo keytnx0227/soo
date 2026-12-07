@@ -3,6 +3,7 @@ import { isLegacyAppearance } from '../ui/appearance.js';
 import { bindManualRecordView } from './manual-record-view.js';
 import { compareRecordPosition, hasMessageRange, recordRangeLabel } from '../summary/record-placement.js';
 import { getTokenCount } from '../../../../../scripts/tokenizers.js';
+import { copyText } from '../../../../../scripts/utils.js';
 import { openSummaryRecordDetail } from './record-detail-view.js';
 import { buildSummaryContextDetails } from '../summary/summary-context.js';
 import { getSummaryRecordSourceStatuses, SOURCE_STATES } from '../summary/source-tracking.js';
@@ -479,12 +480,18 @@ async function showSummaryContextPreview() {
         `;
     } else {
         const preview = details.content
-            ? '<textarea class="text_pole monospace" rows="24" readonly></textarea>'
+            ? '<pre class="stsm-summary-combined-text" tabindex="0" aria-label="요약 합본 본문"></pre>'
             : '<div class="stsm-empty">토큰 제한 또는 레코드 포맷 설정으로 실제 전송 결과가 비어 있습니다.</div>';
         content.innerHTML = `
             <div class="stsm-field">
                 <div class="stsm-field stsm-summary-combined-info">
-                    <span class="stsm-section-title">{{sumiSummary}} 미리보기</span>
+                    <div class="stsm-summary-combined-heading">
+                        <span class="stsm-section-title">{{sumiSummary}} 미리보기</span>
+                        ${details.content ? `<div class="stsm-summary-combined-actions">
+                            ${renderIconButton('preview-find', 'fa-magnifying-glass', '합본에서 찾기')}
+                            ${renderIconButton('preview-copy', 'fa-copy', '합본 전체 복사')}
+                        </div>` : ''}
+                    </div>
                     ${renderTokenUsageBar({
                         label: '요약 합본',
                         blocks: details.blocks || [],
@@ -495,10 +502,16 @@ async function showSummaryContextPreview() {
                     ${renderContextTokenStatus(details)}
                     ${renderLongTermRetrievalPreview(details.retrieval)}
                 </div>
+                ${details.content ? `<div class="stsm-summary-combined-search" hidden>
+                    <input class="text_pole" type="search" aria-label="합본 검색어" placeholder="합본에서 찾기" />
+                    <span role="status"></span>
+                    ${renderIconButton('preview-previous', 'fa-chevron-up', '이전 결과')}
+                    ${renderIconButton('preview-next', 'fa-chevron-down', '다음 결과')}
+                </div>` : ''}
                 ${preview}
             </div>
         `;
-        if (details.content) content.querySelector('textarea').value = details.content;
+        if (details.content) bindSummaryPreviewActions(content, details.content);
     }
 
     bindRecordSectionBreakdown(content, details.blocks);
@@ -508,6 +521,89 @@ async function showSummaryContextPreview() {
         large: true,
         allowVerticalScrolling: true,
     }).show();
+}
+
+function bindSummaryPreviewActions(content, text) {
+    const body = content.querySelector('.stsm-summary-combined-text');
+    const toolbar = content.querySelector('.stsm-summary-combined-search');
+    const input = toolbar.querySelector('input');
+    const status = toolbar.querySelector('[role="status"]');
+    const find = content.querySelector('.stsm-record-preview-find');
+    const previous = toolbar.querySelector('.stsm-record-preview-previous');
+    const next = toolbar.querySelector('.stsm-record-preview-next');
+    let matches = [];
+    let selected = 0;
+    let matchLength = 0;
+
+    const renderMatch = () => {
+        const scrollTop = body.scrollTop;
+        const index = matches[selected];
+        status.textContent = matches.length ? `${selected + 1} / ${matches.length}` : input.value ? '결과 없음' : '';
+        previous.disabled = next.disabled = matches.length < 2;
+        if (index === undefined) {
+            body.textContent = text;
+            body.scrollTop = scrollTop;
+            return;
+        }
+        const mark = document.createElement('mark');
+        mark.textContent = text.slice(index, index + matchLength);
+        body.replaceChildren(text.slice(0, index), mark, text.slice(index + matchLength));
+        body.scrollTop = scrollTop;
+        const match = mark.getBoundingClientRect();
+        const bounds = body.getBoundingClientRect();
+        if (match.top < bounds.top || match.bottom > bounds.bottom) {
+            body.scrollTop += match.top - bounds.top - body.clientHeight / 3;
+        }
+    };
+    const refresh = () => {
+        const query = input.value;
+        matchLength = query.length;
+        const literal = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        matches = query ? Array.from(text.matchAll(new RegExp(literal, 'giu')), match => match.index) : [];
+        selected = 0;
+        renderMatch();
+    };
+    const move = step => {
+        if (matches.length < 2) return;
+        selected = (selected + step + matches.length) % matches.length;
+        renderMatch();
+    };
+    const showSearch = open => {
+        toolbar.hidden = !open;
+        find.setAttribute('aria-expanded', String(open));
+        if (open) input.focus();
+        else {
+            input.value = '';
+            refresh();
+            find.focus();
+        }
+    };
+    find.setAttribute('aria-expanded', 'false');
+    find.addEventListener('click', () => showSearch(toolbar.hidden));
+    input.addEventListener('input', event => { if (!event.isComposing) refresh(); });
+    input.addEventListener('compositionend', refresh);
+    input.addEventListener('keydown', event => {
+        if (event.isComposing) return;
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            move(event.shiftKey ? -1 : 1);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            showSearch(false);
+        }
+    });
+    previous.addEventListener('click', () => move(-1));
+    next.addEventListener('click', () => move(1));
+    content.querySelector('.stsm-record-preview-copy').addEventListener('click', async () => {
+        try {
+            await copyText(text);
+            toastr.success('합본 전체를 복사했어요.');
+        } catch {
+            toastr.error('합본을 복사하지 못했어요.');
+        }
+    });
+    refresh();
 }
 
 function renderContextTokenStatus(details) {

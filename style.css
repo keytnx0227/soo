@@ -3662,6 +3662,47 @@
     resize: vertical;
 }
 
+.stsm-summary-combined-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+.stsm-summary-combined-actions { display: flex; gap: 4px; }
+.stsm-summary-combined-search:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 70px repeat(2, 28px);
+    align-items: center;
+    gap: 4px;
+}
+.stsm-summary-combined-search input { width: 100%; min-width: 0; margin: 0; }
+.stsm-summary-combined-search [role="status"] {
+    text-align: center;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+.stsm-summary-combined-preview :is(.stsm-summary-combined-actions, .stsm-summary-combined-search) > button {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+}
+.stsm-summary-combined-text {
+    margin: 0;
+    padding: 6px 10px;
+    min-height: min(60dvh, 480px);
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+    font: 12px/1.65 var(--monoFontFamily, monospace);
+    text-align: start;
+}
+.stsm-summary-combined-text mark { color: #2e230e; background: #f4d98d; }
+
 .stsm-memory-chat {
     display: flex;
     flex-direction: column;
@@ -6656,11 +6697,11 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
     max-height: 48%;
     overflow-y: auto;
 }
-.stsm-dialog-shell .stsm-summary-combined-preview textarea {
+.stsm-dialog-shell .stsm-summary-combined-text {
     flex: 1 1 0;
     min-height: 0;
-    margin: 0;
-    resize: none;
+    border-radius: var(--stsm-radius-control);
+    background: var(--stsm-theme-field, var(--stsm-surface));
 }
 .stsm-records-fullscreen { gap: 12px; }
 .stsm-records-fullscreen-toolbar,
