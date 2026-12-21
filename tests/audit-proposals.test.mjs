@@ -10,6 +10,22 @@ const atlasBlock = { kind: 'items', entryIds: ['i'], entryLabels: ['Pendant'] };
 const answer = (...items) => 'Review\n<proposals>' + JSON.stringify(items) + '</proposals>';
 const edit = (ref, fields) => ({ ref, fields, action: 'edit' });
 
+test('comparison highlights only added and removed words, including multiline and long entries', async () => {
+    const diff = (await readFile(new URL('../records/audit-comparison.js', import.meta.url), 'utf8'))
+        .replace(/^import .*;$/gm, '').replaceAll('export ', '');
+    const scope = {};
+    vm.runInNewContext(diff, scope);
+    const changes = (...texts) => Array.from(scope.changedRanges(...texts), (ranges, i) =>
+        Array.from(ranges, ([start, end]) => texts[i].slice(start, end)));
+    assert.deepEqual(changes('A blue gem in her hand.', 'A green gem in her bag.'), [['blue', 'hand'], ['green', 'bag']]);
+    assert.deepEqual(changes('약속\n만남\n재회', '약속\n재회'), [['만남'], []]);
+    assert.deepEqual(changes('A B', 'A new B'), [[], ['new']]);
+    assert.deepEqual(changes('Same.', 'Same.'), [[], []]);
+    assert.deepEqual(changes('All gone', ''), [['All gone'], []]);
+    const long = 'a '.repeat(2000);
+    assert.deepEqual(changes('start ' + long + 'end', 'start ' + 'b '.repeat(2000) + 'end')[0], [long.trim()]);
+});
+
 function setup() {
     const record = { id: 'r', content: 'A met B\nA: "Hi"', structuredSummary: { data: {
         plot: ['A met B'], quotes: [{ speaker: 'A', text: 'Hi' }], memoryUpdates: { items: ['original'] }, tags: ['tag'],

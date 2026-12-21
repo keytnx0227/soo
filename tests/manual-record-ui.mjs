@@ -13,7 +13,7 @@ for (const name of [
     'records/structured-editor-order.js', 'records/structured-summary-editor.js', 'records/records-view.js',
     'records/summary-combined-reading-view.js',
     'records/range-deletion-view.js',
-    'records/summary-audit.js', 'records/summary-audit-view.js', 'records/audit-proposals.js',
+    'records/summary-audit.js', 'records/summary-audit-view.js', 'records/audit-proposals.js', 'records/audit-comparison.js',
     'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'memory/atlas-editor.js', 'ui/popup-template.js',
     'ui/legacy-popup-layout.js', 'ui/appearance.js',
     'summary/compression-view.js',
@@ -125,12 +125,12 @@ try {
             .menu_button:where([data-atlas-add]) { width: 30px; }
             .stsm-atlas-review-history-delete { width: 30px; }
             .test-popup { position: static; max-width: none; width: min(100%, 780px); margin: 0 auto; padding: 10px; background: #fafafa; border: 1px solid #ccc; }
-            .test-popup:not([hidden]):has(:is(.stsm-summary-combined-preview, .stsm-summary-audit)),
-            .test-popup:has(:is(.stsm-summary-combined-preview, .stsm-summary-audit)) .popup-body {
+            .test-popup:not([hidden]):has(:is(.stsm-summary-combined-preview, .stsm-summary-audit, .stsm-audit-reader)),
+            .test-popup:has(:is(.stsm-summary-combined-preview, .stsm-summary-audit, .stsm-audit-reader)) .popup-body {
                 display: flex;
                 flex-direction: column;
             }
-            .test-popup:has(.stsm-summary-combined-preview) .popup-body { flex: 1; overflow: hidden; }
+            .test-popup:has(:is(.stsm-summary-combined-preview, .stsm-audit-reader)) .popup-body { flex: 1; overflow: hidden; }
             .test-popup:has(.stsm-summary-audit) .popup-body { height: min(72dvh, 660px); }
             button { font:inherit; } textarea { resize:vertical; } [hidden] { display:none; }
         ` });
@@ -353,14 +353,17 @@ try {
                     }],
                 };
                 const auditOwner = { store: {} };
+                const facts = ['A blue glass pendant, a gift from Rowan.', ...Array(22).fill('She kept the pendant in her pocket.'), 'It is now on her desk.'];
                 const auditRecord = { id: 'preview-audit-first', structuredSummary: { data: { plot: ['First fixture meeting'] } } };
                 const auditScope = {
+                    translateReviewText: async text => ({ content: text.includes('First') ? '첫 번째 만남' : '정원에서의 만남' }),
                     ...scope, getGenerationOwner: () => auditOwner, checkGenerationOwner() {},
                     getStringHash: value => value.length,
                     SillyTavern: { getContext: () => ({ chatId: 'audit-fixture', saveMetadata: async () => {} }) },
                     getSummaryRecordIndex: () => [{ id: 'preview-audit-first' }, { id: 'preview-audit-supplement' }],
-                    buildSummaryContextDetails: () => tokenFixture,
-                    getAtlasProjection: () => ({}),
+                    buildSummaryContextDetails: () => ({ ...tokenFixture, previewBlocks: [...previewBlocks,
+                        { kind: 'items', entryIds: ['pendant'], entryLabels: ['유리 장식'], entries: [facts.join('; ')] }] }),
+                    getAtlasProjection: () => ({ items: [{ id: 'pendant', facts }] }),
                     getAtlasCorrections: () => ({}),
                     getSummaryRecordsByIds: () => [auditRecord, { id: 'preview-audit-supplement', content: 'An extra note.' }],
                     updateSummaryRecordLlmHidden: async (id, hidden) => { window.auditHidden = hidden; },
@@ -373,13 +376,18 @@ try {
                     generateSummary: async prompt => {
                         window.auditPrompt = prompt;
                         if (window.failAudit) throw new Error('Mock audit failed');
-                        if (prompt.endsWith('주요 대사는 남겨줘.')) return '주요 대사를 유지하고 플롯을 줄이는 안이에요. <proposals>[{"ref":"R1","action":"edit","fields":{"plot":["첫 만남"]}},{"ref":"R2","action":"hide"}]</proposals>';
+                        if (prompt.endsWith('주요 대사는 남겨줘.')) return '주요 대사를 유지하고 플롯을 줄이는 안이에요. <proposals>' + JSON.stringify([
+                            { ref: 'R1', action: 'edit', fields: { plot: ['Garden meeting'] } },
+                            { ref: 'R2', action: 'hide' },
+                            { ref: 'A1', action: 'edit', fields: { facts: [facts[0], facts.at(-1)] } },
+                        ]) + '</proposals>';
                         return '중복된 부분은 줄일 수 있어요. [R1] <b>literal</b> [R999]';
                     },
                 };
                 Object.assign(auditScope, load('records/audit-proposals.js', [
                     'createAuditEditing', 'checkAuditProposal', 'applyAuditProposal', 'auditLabels', 'auditSavings',
                 ], auditScope));
+                Object.assign(auditScope, load('records/audit-comparison.js', ['showAuditComparison', 'highlightAuditChanges'], auditScope));
                 Object.assign(auditScope, load('records/summary-audit.js', [
                     'buildAuditRequest', 'createAuditConversation', 'deleteAuditConversation', 'readAuditConversations', 'saveAuditConversation',
                 ], auditScope));
@@ -1489,15 +1497,38 @@ try {
         await auditMessages.nth(3).waitFor();
         assert.equal(await currentRow.getAttribute('data-audit-session'), auditId);
         const proposals = audit.locator('.stsm-audit-proposals');
-        await proposals.locator('summary').click();
-        await proposals.getByText('제안 편집').waitFor();
+        await proposals.getByText('크게 보기').first().click();
+        const reader = page.locator('.stsm-audit-reader');
+        assert.equal(await reader.locator('del').textContent(), 'First fixture');
+        assert.equal(await reader.locator('ins').textContent(), 'Garden');
+        await reader.locator('input').check();
+        await reader.getByText('번역', { exact: true }).click();
+        await reader.getByText('원문', { exact: true }).waitFor();
+        assert.equal(await reader.locator('ins').textContent(), '정원에서의');
+        await reader.getByText('원문', { exact: true }).click();
+        assert.equal(await reader.locator('ins').textContent(), 'Garden');
+        assert.ok(await reader.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        await reader.getByLabel('다음 제안').click();
+        assert.equal(await reader.locator('input').isChecked(), false);
+        assert.equal(await reader.locator('ins').count(), 0);
+        assert.ok(await reader.locator('del').first().innerText().then(text => text.includes('pocket')));
+        await reader.locator('.stsm-audit-reader-body').evaluate(el => { el.scrollTop = 150; });
+        await page.screenshot({ path: fileURLToPath(new URL(`audit-reader-${width}.png`, output)), animations: 'disabled' });
+        await reader.getByLabel('이전 제안').click();
+        assert.equal(await reader.locator('.stsm-audit-reader-body').evaluate(el => el.scrollTop), 0);
+        assert.ok(await reader.locator('input').isChecked());
+        await page.locator('.test-popup:has(.stsm-audit-reader) .test-submit').click();
+        assert.ok(await proposals.locator('input').first().isChecked());
+        await proposals.locator('summary').first().click();
+        await proposals.getByText('제안 편집').first().waitFor();
         await page.screenshot({ path: fileURLToPath(new URL(`audit-compare-${width}.png`, output)), animations: 'disabled' });
-        await proposals.getByText('제안 편집').click();
+        await proposals.getByText('제안 편집').first().click();
         await proposals.locator('textarea').fill('정원에서 첫 만남');
         await proposals.getByText('제안 저장').click();
         await proposals.locator('textarea').waitFor({ state: 'detached' });
         assert.equal(await page.evaluate(() => window.auditApplied), undefined);
         await proposals.getByText('전체 선택').click();
+        await proposals.locator('input').last().uncheck();
         await proposals.getByText('2건 적용').click();
         await proposals.getByText(/숨김 · 적용됨/).waitFor();
         assert.equal(await page.evaluate(() => window.auditHidden), true);

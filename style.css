@@ -4081,6 +4081,74 @@
 }
 .stsm-audit-diff > div + div { background: color-mix(in srgb, #37b884 13%, transparent); }
 .stsm-audit-diff p { margin: 3px 0 0; white-space: pre-wrap; line-height: 1.6; }
+.stsm-audit-diff :is(del, ins) {
+    color: inherit;
+    padding-block: 1px;
+    border-radius: 3px;
+    text-decoration: none;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+.stsm-audit-diff del { background: rgb(231 88 78 / 29%); }
+.stsm-audit-diff ins { background: rgb(31 190 119 / 32%); }
+.stsm-audit-proposals .stsm-audit-expand {
+    float: right;
+    margin-top: 3px;
+    gap: 5px;
+    min-height: 24px;
+    padding: 3px 7px;
+}
+.stsm-audit-proposals details > summary { min-height: 26px; line-height: 26px; }
+.stsm-audit-reader {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    max-height: 85dvh;
+    gap: 12px;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.stsm-audit-reader :is(header, .stsm-audit-reader-title, label) {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.stsm-audit-reader header b { margin-right: auto; font-size: 14px; }
+.stsm-audit-reader header small { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stsm-audit-reader header .menu_button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 28px;
+    min-height: 29px;
+    padding: 4px 7px;
+    gap: 5px;
+    white-space: nowrap;
+    font-size: 12px;
+}
+.stsm-audit-reader-title { justify-content: space-between; font-size: 13px; }
+.stsm-audit-reader label { flex-shrink: 0; }
+.stsm-audit-reader [hidden], .stsm-audit-reader [role="status"]:empty { display: none !important; }
+.stsm-audit-reader small { font-size: 12px; color: var(--stsm-muted, inherit); }
+.stsm-audit-reader-body {
+    container-type: inline-size;
+    overflow: auto;
+    overscroll-behavior: contain;
+    flex: 1 1 auto;
+    min-height: 0;
+    font-size: 14px;
+}
+.stsm-audit-reader-body > section { margin: 0 0 18px; }
+.stsm-audit-reader-body b { font-size: 12px; }
+.stsm-audit-reader .stsm-audit-diff { gap: 10px; margin-top: 8px; }
+.stsm-audit-reader .stsm-audit-diff > div { padding: 13px 15px; border-radius: 8px; }
+.stsm-audit-reader .stsm-audit-diff p { margin-top: 6px; line-height: 1.75; }
+@container (min-width: 490px) {
+    .stsm-audit-reader .stsm-audit-diff > div { align-self: start; }
+}
 .stsm-audit-diff textarea { width: 100%; margin: 4px 0 0; }
 .stsm-audit-proposals .menu_button { width: auto; white-space: nowrap; font-size: 12px; }
 .stsm-audit-proposals details > button { display: inline-flex; margin-right: 4px; }
@@ -5538,7 +5606,7 @@ dialog :has(.stsm-generation-chat)::-webkit-scrollbar,
 
 /* Use our visual tokens when a host theme marks generic control paint important. */
 @layer stsm-control-reset {
-    .stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) {
+    .stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview, .stsm-audit-reader)) {
         width: min(1060px, calc(100dvw - var(--stsm-fullscreen-inset))) !important;
         height: calc(100dvh - var(--stsm-fullscreen-inset)) !important;
         min-width: 0 !important;
@@ -6998,23 +7066,23 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
 
 }
 
-.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) {
+.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview, .stsm-audit-reader)) {
     --stsm-fullscreen-inset: 24px;
     --stsm-fullscreen-gutter: 24px;
 }
-.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) .popup-body {
+.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview, .stsm-audit-reader)) .popup-body {
     min-height: 0;
     max-height: none;
     padding: 0;
 }
-.popup.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) .popup-content {
+.popup.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview, .stsm-audit-reader)) .popup-content {
     display: flex;
     flex: 1 1 0;
     min-height: 0;
     padding: 17px var(--stsm-fullscreen-gutter) 0;
     overflow: hidden;
 }
-.popup.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) .popup-controls {
+.popup.stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview, .stsm-audit-reader)) .popup-controls {
     padding-inline: var(--stsm-fullscreen-gutter);
 }
 .stsm-dialog-shell .stsm-summary-combined-preview,
@@ -7068,7 +7136,7 @@ dialog.popup.stsm-dialog-shell .popup-controls .popup-button:not(.stsm-dialog-de
 .stsm-records-fullscreen .stsm-record-list:focus-visible { outline-offset: -2px; }
 .stsm-records-fullscreen .stsm-record-actions { gap: 3px; }
 @media (max-width: 520px) {
-    .stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview)) {
+    .stsm-dialog-shell:has(:is(.stsm-records-fullscreen, .stsm-summary-combined-preview, .stsm-audit-reader)) {
         --stsm-fullscreen-inset: 12px;
         --stsm-fullscreen-gutter: 12px;
     }

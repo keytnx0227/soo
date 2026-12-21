@@ -4,6 +4,7 @@ import { beginOperation, endOperation, getExtensionState } from '../core/extensi
 import { getSummaryRecordIndex } from '../summary/summary-store.js';
 import { buildSummaryContextDetails } from '../summary/summary-context.js';
 import { openSummaryRecordEditor } from './record-detail-view.js';
+import { showAuditComparison, highlightAuditChanges } from './audit-comparison.js';
 import { createAuditEditing, checkAuditProposal, applyAuditProposal, auditLabels, auditSavings } from './audit-proposals.js';
 import { getGenerationOwner, checkGenerationOwner } from './generation-conversation.js';
 import { buildAuditRequest, createAuditConversation, deleteAuditConversation, readAuditConversations, saveAuditConversation } from './summary-audit.js';
@@ -111,7 +112,7 @@ async function showSummaryAudit(owner) {
                 note.textContent = turn.warning;
                 article.append(note);
             }
-            if (turn.proposals?.length) article.append(proposalPanel(turn.proposals, runProposalTask));
+            if (turn.proposals?.length) article.append(proposalPanel(turn.proposals, runProposalTask, owner));
             messages.append(article);
         }
         messages.scrollTop = messages.scrollHeight;
@@ -351,7 +352,7 @@ function renderAuditTurn(turn, references) {
     return article;
 }
 
-function proposalPanel(items, run) {
+function proposalPanel(items, run, owner) {
     const panel = document.createElement('section');
     panel.className = 'stsm-audit-proposals';
     const selected = new Set();
@@ -375,6 +376,7 @@ function proposalPanel(items, run) {
             footer.querySelector('small').textContent = selected.size ? '예상 ' + Math.abs(total).toLocaleString() + ' tokens ' + (total >= 0 ? '절약' : '증가') : '변경 부분 기준';
         };
         const checks = [];
+        const review = [];
         all.onclick = () => {
             const checked = selected.size !== pending.length;
             for (const check of checks) {
@@ -398,9 +400,22 @@ function proposalPanel(items, run) {
                 update();
             };
             if (item.action === 'edit') {
+                const expand = document.createElement('button');
+                expand.type = 'button';
+                expand.className = 'menu_button stsm-audit-expand';
+                expand.innerHTML = '<i class="fa-solid fa-expand" aria-hidden="true"></i>크게 보기';
+                const index = review.push({ item, check }) - 1;
+                expand.onclick = () => showAuditComparison(review, index, owner);
                 const details = document.createElement('details');
                 details.innerHTML = '<summary>변경 비교</summary>';
                 details.ontoggle = () => {
+                    if (details.open && !details.dataset.highlighted) {
+                        for (const diff of details.querySelectorAll('.stsm-audit-diff')) {
+                            const [before, after] = diff.querySelectorAll('p');
+                            if (after) highlightAuditChanges(before, after);
+                        }
+                        details.dataset.highlighted = 'true';
+                    }
                     if (details.open) row.scrollIntoView({ block: 'nearest' });
                 };
                 const draft = structuredClone(item);
@@ -446,7 +461,7 @@ function proposalPanel(items, run) {
                     };
                     details.append(edit);
                 }
-                row.append(details);
+                row.append(expand, details);
             } else if (item.kind === 'records' && item.action === 'hide') {
                 const note = document.createElement('small');
                 note.textContent = '연결된 기억과 도감 출력에도 영향을 줄 수 있어요.';
