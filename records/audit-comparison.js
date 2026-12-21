@@ -64,19 +64,33 @@ export function highlightAuditChanges(before, after) {
 export async function showAuditComparison(review, index, owner) {
     const root = document.createElement('section');
     root.className = 'stsm-audit-reader';
-    root.innerHTML = '<header><b>변경 비교</b><button type="button" class="menu_button" data-lang><i class="fa-solid fa-language"></i><span>번역</span></button>'
+    root.innerHTML = '<header><b>변경 비교</b>'
+        + '<button type="button" class="menu_button" data-layout title="상하·좌우 전환" aria-label="상하·좌우 전환"><i class="fa-solid fa-table-columns" aria-hidden="true"></i></button>'
+        + '<button type="button" class="menu_button" data-lang><i class="fa-solid fa-language"></i><span>번역</span></button>'
         + '<button type="button" class="menu_button" aria-label="이전 제안"><i class="fa-solid fa-chevron-left"></i></button><small></small>'
         + '<button type="button" class="menu_button" aria-label="다음 제안"><i class="fa-solid fa-chevron-right"></i></button></header>'
         + '<div class="stsm-audit-reader-title"><strong></strong><label><input type="checkbox">선택</label></div>'
         + '<small role="status"></small><section class="stsm-audit-reader-body" tabindex="0"></section>';
-    const [lang, prev, next] = root.querySelectorAll('button');
+    const [layout, lang, prev, next] = root.querySelectorAll('button');
     const body = root.lastElementChild;
     const status = root.querySelector('[role="status"]');
     const select = root.querySelector('input');
     const cache = new Map();
     const format = value => Array.isArray(value) ? value.join('\n') : value;
     let translated = false;
+    let preferTranslation = false;
     let loading = false;
+    function setLayout(columns) {
+        root.dataset.layout = columns ? 'columns' : 'rows';
+        layout.title = columns ? '상하로 보기' : '좌우로 보기';
+        layout.setAttribute('aria-label', layout.title);
+    }
+    const resize = new ResizeObserver(([entry]) => setLayout(entry.contentRect.width >= 490));
+    resize.observe(body);
+    layout.onclick = () => {
+        resize.disconnect();
+        setLayout(root.dataset.layout !== 'columns');
+    };
     function render() {
         const { item, check } = review[index];
         root.querySelector('strong').textContent = item.label + (item.applied ? ' · 적용됨' : '');
@@ -107,10 +121,15 @@ export async function showAuditComparison(review, index, owner) {
         check.checked = select.checked;
         check.onchange();
     };
-    prev.onclick = () => { index--; translated = false; render(); };
-    next.onclick = () => { index++; translated = false; render(); };
-    lang.onclick = async () => {
-        if (translated) { translated = false; render(); return; }
+    prev.onclick = () => { index--; showCurrent(); };
+    next.onclick = () => { index++; showCurrent(); };
+    lang.onclick = () => {
+        preferTranslation = !translated;
+        showCurrent();
+    };
+    async function showCurrent() {
+        translated = false;
+        if (!preferTranslation) { render(); return; }
         loading = true;
         render();
         let errorMessage;
@@ -134,7 +153,11 @@ export async function showAuditComparison(review, index, owner) {
             render();
             if (errorMessage) status.textContent = errorMessage;
         }
-    };
+    }
     render();
-    await new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true, large: true }).show();
+    try {
+        await new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true, large: true }).show();
+    } finally {
+        resize.disconnect();
+    }
 }

@@ -356,7 +356,10 @@ try {
                 const facts = ['A blue glass pendant, a gift from Rowan.', ...Array(22).fill('She kept the pendant in her pocket.'), 'It is now on her desk.'];
                 const auditRecord = { id: 'preview-audit-first', structuredSummary: { data: { plot: ['First fixture meeting'] } } };
                 const auditScope = {
-                    translateReviewText: async text => ({ content: text.includes('First') ? '첫 번째 만남' : '정원에서의 만남' }),
+                    translateReviewText: async text => {
+                        window.auditTranslations = (window.auditTranslations || 0) + 1;
+                        return { content: text.includes('pendant') ? '유리 장식' : text.includes('First') ? '첫 번째 만남' : '정원에서의 만남' };
+                    },
                     ...scope, getGenerationOwner: () => auditOwner, checkGenerationOwner() {},
                     getStringHash: value => value.length,
                     SillyTavern: { getContext: () => ({ chatId: 'audit-fixture', saveMetadata: async () => {} }) },
@@ -1505,6 +1508,17 @@ try {
         await reader.getByText('번역', { exact: true }).click();
         await reader.getByText('원문', { exact: true }).waitFor();
         assert.equal(await reader.locator('ins').textContent(), '정원에서의');
+        const stacked = width < 490;
+        const columnCount = () => reader.locator('.stsm-audit-diff').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+        await reader.getByLabel(stacked ? '좌우로 보기' : '상하로 보기').click();
+        assert.equal(await columnCount(), stacked ? 2 : 1);
+        await reader.getByLabel('다음 제안').click();
+        await reader.getByText('원문', { exact: true }).waitFor();
+        assert.equal(await reader.locator('.stsm-audit-diff p').first().textContent(), '유리 장식');
+        assert.equal(await columnCount(), stacked ? 2 : 1);
+        await reader.getByLabel('이전 제안').click();
+        assert.equal(await reader.locator('ins').textContent(), '정원에서의');
+        assert.equal(await page.evaluate(() => window.auditTranslations), 4);
         await reader.getByText('원문', { exact: true }).click();
         assert.equal(await reader.locator('ins').textContent(), 'Garden');
         assert.ok(await reader.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
@@ -1512,7 +1526,14 @@ try {
         assert.equal(await reader.locator('input').isChecked(), false);
         assert.equal(await reader.locator('ins').count(), 0);
         assert.ok(await reader.locator('del').first().innerText().then(text => text.includes('pocket')));
+        assert.equal(await columnCount(), stacked ? 2 : 1);
+        assert.ok(await reader.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        await reader.getByLabel(stacked ? '상하로 보기' : '좌우로 보기').click();
+        assert.equal(await columnCount(), stacked ? 1 : 2);
+        if (stacked) await reader.getByLabel('좌우로 보기').click();
         await reader.locator('.stsm-audit-reader-body').evaluate(el => { el.scrollTop = 150; });
+        assert.ok(await reader.locator('.stsm-audit-diff > div').last().evaluate(el =>
+            el.getBoundingClientRect().top >= el.closest('.stsm-audit-reader-body').getBoundingClientRect().top - 1));
         await page.screenshot({ path: fileURLToPath(new URL(`audit-reader-${width}.png`, output)), animations: 'disabled' });
         await reader.getByLabel('이전 제안').click();
         assert.equal(await reader.locator('.stsm-audit-reader-body').evaluate(el => el.scrollTop), 0);
