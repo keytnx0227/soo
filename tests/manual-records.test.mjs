@@ -515,6 +515,37 @@ test('backup serialization and reloading preserve manual fields and reference so
     assert.equal(scope.getSummaryRecord(parent.id).compression.data.segments[1].kind, 'reference');
 });
 
+test('a saved audit draft survives backup and edits the pinned original without breaking v3 links', async () => {
+    const { scope, context, add } = await setup();
+    const a = await add('Original scene', 0, 9);
+    const b = await add('Other scene', 10, 19);
+    const parent = await scope.addCompressedSummaryRecord({ sourceRecordIds: [a.id, b.id], compressionData: compact([a, b]) });
+    await scope.updateSummaryRecordPinned(a.id, true);
+    const audit = await loadModule('../records/audit-proposals.js', {
+        ...scope, getAtlasProjection: () => ({}), getAtlasCorrections: () => ({}),
+    });
+    await loadModule('../records/summary-audit.js', Object.assign(audit, { checkGenerationOwner() {} }));
+    const session = audit.createAuditConversation();
+    const block = { kind: 'records', entries: [scope.getSummaryRecord(a.id).content], entryIds: [a.id] };
+    const editing = audit.createAuditEditing(session, [block]);
+    const request = audit.buildAuditRequest({ content: block.entries[0], previewBlocks: [block] }, session, 'Shorten', scope.getSummaryRecord, editing);
+    session.references = request.references;
+    session.turns.push({ role: 'assistant', ...editing.parse('<proposals>[{"ref":"R1","action":"edit","fields":{"plot":["Scene"]}}]</proposals>') });
+    await audit.saveAuditConversation({ store: context.chatMetadata.sumi_chat_summarizer }, session);
+    const backup = await loadModule('../summary/chat-data-transfer.js', { structuredClone, SillyTavern: scope.SillyTavern });
+    const serialized = JSON.stringify(backup.createCurrentChatBackup());
+    const { data } = await backup.readChatBackup({ text: async () => serialized });
+    context.chatMetadata = { sumi_chat_summarizer: data };
+    const [restored] = audit.readAuditConversations({ store: data });
+    await audit.applyAuditProposal(restored.turns[0].proposals[0]);
+    const edited = scope.getSummaryRecord(a.id);
+    assert.equal(edited.structuredSummary.data.plot[0], 'Scene');
+    assert.equal(edited.pinned, true);
+    assert.equal(edited.segmentedCompressedBy, parent.id);
+    assert.equal(scope.getSummaryRecord(parent.id).compression.data.segments[0].sourceRecordId, a.id);
+    assert.ok(edited.userEditedAt);
+});
+
 test('atlas supplements keep chronological precedence without claiming message zero', () => {
     const original = getAtlasSourceRange({ startId: 10, endId: 19 });
     const supplement = getAtlasSourceRange({ startId: null, endId: null, position: 19.5 });

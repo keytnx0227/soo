@@ -4,6 +4,7 @@ import { beginOperation, endOperation, getExtensionState } from '../core/extensi
 import { getSummaryRecordIndex } from '../summary/summary-store.js';
 import { buildSummaryContextDetails } from '../summary/summary-context.js';
 import { openSummaryRecordEditor } from './record-detail-view.js';
+import { createAuditEditing, checkAuditProposal, applyAuditProposal, auditLabels, auditSavings } from './audit-proposals.js';
 import { getGenerationOwner, checkGenerationOwner } from './generation-conversation.js';
 import { buildAuditRequest, createAuditConversation, deleteAuditConversation, readAuditConversations, saveAuditConversation } from './summary-audit.js';
 
@@ -17,7 +18,7 @@ export async function openSummaryAudit() {
         return;
     }
     opened = true;
-    try { await showSummaryAudit(getGenerationOwner()); }
+    try { return await showSummaryAudit(getGenerationOwner()); }
     finally { opened = false; }
 }
 
@@ -26,6 +27,7 @@ async function showSummaryAudit(owner) {
     let session = archive.length ? structuredClone(archive.at(-1)) : createAuditConversation();
     let pending = null;
     let busy = false;
+    let changed = false;
     const root = document.createElement('div');
     root.className = 'stsm-memory-chat stsm-summary-audit';
     root.innerHTML = `
@@ -102,7 +104,16 @@ async function showSummaryAudit(owner) {
         messages.replaceChildren();
         const turns = queuedQuestion ? [...session.turns, { role: 'user', text: queuedQuestion }] : session.turns;
         const references = new Map(session.references.map(reference => [reference.key, reference]));
-        for (const turn of turns) messages.append(renderAuditTurn(turn, references));
+        for (const turn of turns) {
+            const article = renderAuditTurn(turn, references);
+            if (turn.warning) {
+                const note = document.createElement('p');
+                note.textContent = turn.warning;
+                article.append(note);
+            }
+            if (turn.proposals?.length) article.append(proposalPanel(turn.proposals, runProposalTask));
+            messages.append(article);
+        }
         messages.scrollTop = messages.scrollHeight;
     };
     const render = (queuedQuestion = '') => {
@@ -139,14 +150,15 @@ async function showSummaryAudit(owner) {
             operation = beginOperation('summary-audit', '합본 AI 점검 중');
             const details = buildSummaryContextDetails({ includePreviewBlocks: true });
             const liveIds = new Set(getSummaryRecordIndex().map(record => String(record.id)));
-            const request = buildAuditRequest(details, session, question, id => liveIds.has(id));
+            const editing = createAuditEditing(session, details.previewBlocks);
+            const request = buildAuditRequest(details, session, question, id => liveIds.has(id), editing);
             const answer = (await generateSummary(request.prompt)).trim();
             if (!answer) throw new Error('점검 답변이 비어 있습니다. 다시 시도해주세요.');
             checkGenerationOwner(owner);
             session = {
-                ...session, references: request.references, fingerprint: request.fingerprint,
+                ...session, references: request.references, atlasReferences: editing.refs, fingerprint: request.fingerprint,
                 turns: [...session.turns, { role: 'user', text: question },
-                    { role: 'assistant', text: answer, available: request.available }],
+                    { role: 'assistant', ...editing.parse(answer), available: request.available }],
             };
             input.value = '';
             try {
@@ -168,6 +180,51 @@ async function showSummaryAudit(owner) {
         if (pending) return;
         pending = task().finally(() => { pending = null; });
     };
+    function runProposalTask(items, refresh, draft) {
+        if (busy || pending || !items.length) return;
+        startTask(async () => {
+            let operation;
+            let applied = 0;
+            busy = true;
+            messages.inert = true;
+            renderArchive();
+            renderSend();
+            try {
+                checkGenerationOwner(owner);
+                if (getExtensionState().operation) throw new Error('진행 중인 작업이 끝난 뒤 다시 시도해주세요.');
+                if (draft) {
+                    checkAuditProposal(draft);
+                    const previous = items[0].fields;
+                    items[0].fields = draft.fields;
+                    try { await saveAuditConversation(owner, session); }
+                    catch (error) { items[0].fields = previous; throw error; }
+                    status.textContent = '제안만 저장했어요. 원본은 그대로예요.';
+                } else {
+                    items.forEach(checkAuditProposal);
+                    operation = beginOperation('summary-audit-apply', '점검 수정안 적용 중');
+                    for (const item of items) {
+                        checkGenerationOwner(owner);
+                        await applyAuditProposal(item);
+                        item.applied = true;
+                        changed = true;
+                        applied++;
+                        await saveAuditConversation(owner, session);
+                    }
+                    status.textContent = applied + '건을 적용했어요.';
+                }
+                archive = readAuditConversations(owner);
+                refresh();
+            } catch (error) {
+                if (applied) refresh();
+                status.textContent = (applied ? applied + '건 적용 후 중단: ' : '') + error.message;
+            } finally {
+                if (operation) endOperation(operation);
+                busy = messages.inert = false;
+                renderArchive();
+                renderSend();
+            }
+        });
+    }
 
     picker.addEventListener('click', () => setMenuOpen(menu.hidden, menu.hidden));
     menu.addEventListener('click', event => {
@@ -238,6 +295,7 @@ async function showSummaryAudit(owner) {
     render();
     await new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true, large: true, allowVerticalScrolling: true }).show();
     await pending;
+    return changed;
 }
 
 function createArchiveRow(item, title, current) {
@@ -291,4 +349,114 @@ function renderAuditTurn(turn, references) {
     }
     body.append(text.slice(cursor));
     return article;
+}
+
+function proposalPanel(items, run) {
+    const panel = document.createElement('section');
+    panel.className = 'stsm-audit-proposals';
+    const selected = new Set();
+    const labelFor = { edit: '내용 수정', hide: '숨김', show: '숨김 해제' };
+    const format = value => Array.isArray(value) ? value.join('\n') : value;
+    function refresh() {
+        selected.clear();
+        panel.innerHTML = '<header><strong>수정 제안</strong><button type="button" class="menu_button">전체 선택</button></header>';
+        const all = panel.querySelector('button');
+        const pending = items.filter(item => !item.applied);
+        const footer = document.createElement('footer');
+        footer.innerHTML = '<small></small><button type="button" class="menu_button stsm-run-button">선택 적용</button>';
+        const apply = footer.querySelector('button');
+        const update = () => {
+            all.hidden = !pending.length;
+            all.textContent = selected.size === pending.length ? '선택 해제' : '전체 선택';
+            footer.hidden = !pending.length;
+            apply.disabled = !selected.size;
+            apply.textContent = selected.size ? selected.size + '건 적용' : '선택 적용';
+            const total = [...selected].reduce((n, item) => n + auditSavings(item), 0);
+            footer.querySelector('small').textContent = selected.size ? '예상 ' + Math.abs(total).toLocaleString() + ' tokens ' + (total >= 0 ? '절약' : '증가') : '변경 부분 기준';
+        };
+        const checks = [];
+        all.onclick = () => {
+            const checked = selected.size !== pending.length;
+            for (const check of checks) {
+                check.checked = checked;
+                check.onchange();
+            }
+        };
+        apply.onclick = () => run(pending.filter(item => selected.has(item)), refresh);
+        for (const item of items) {
+            const row = document.createElement('section');
+            row.innerHTML = '<label><input type="checkbox"><span></span><small></small></label>';
+            const check = row.querySelector('input');
+            const delta = auditSavings(item);
+            row.querySelector('span').textContent = item.label;
+            row.querySelector('small').textContent = labelFor[item.action] + ' · ' + (item.applied ? '적용됨' : (delta > 0 ? '−' : '+') + Math.abs(delta) + ' tok');
+            check.hidden = check.disabled = Boolean(item.applied);
+            if (!item.applied) checks.push(check);
+            check.onchange = () => {
+                if (check.checked) selected.add(item);
+                else selected.delete(item);
+                update();
+            };
+            if (item.action === 'edit') {
+                const details = document.createElement('details');
+                details.innerHTML = '<summary>변경 비교</summary>';
+                details.ontoggle = () => {
+                    if (details.open) row.scrollIntoView({ block: 'nearest' });
+                };
+                const draft = structuredClone(item);
+                for (const [key, value] of Object.entries(item.fields)) {
+                    const diff = document.createElement('section');
+                    diff.innerHTML = '<b></b><div class="stsm-audit-diff"><div><small>기존</small><p></p></div><div><small>제안</small><p></p></div></div>';
+                    const name = auditLabels[key.split('.').at(-1)] || key;
+                    diff.querySelector('b').textContent = name;
+                    const [before, after] = diff.querySelectorAll('p');
+                    before.textContent = format(item.before[key]);
+                    after.textContent = format(value) || '비움';
+                    details.append(diff);
+                }
+                if (!item.applied) {
+                    const edit = document.createElement('button');
+                    edit.type = 'button';
+                    edit.className = 'menu_button';
+                    edit.textContent = '제안 편집';
+                    edit.onclick = () => {
+                        const comparisons = details.querySelectorAll('.stsm-audit-diff');
+                        for (const [index, [key, value]] of Object.entries(item.fields).entries()) {
+                            const input = document.createElement('textarea');
+                            input.className = 'text_pole';
+                            input.value = format(value);
+                            input.rows = Math.min(12, Math.max(3, input.value.split('\n').length + 1));
+                            input.setAttribute('aria-label', '제안 편집 ' + key);
+                            input.oninput = () => {
+                                draft.fields[key] = Array.isArray(value) ? input.value.split('\n').map(line => line.trim()).filter(Boolean) : input.value.trim();
+                            };
+                            comparisons[index].lastElementChild.querySelector('p').replaceWith(input);
+                        }
+                        panel.querySelectorAll('button,input').forEach(control => { control.disabled = true; });
+                        edit.disabled = false;
+                        edit.textContent = '제안 저장';
+                        edit.onclick = () => run([item], refresh, draft);
+                        const cancel = document.createElement('button');
+                        cancel.type = 'button';
+                        cancel.className = 'menu_button';
+                        cancel.textContent = '취소';
+                        cancel.onclick = refresh;
+                        edit.after(cancel);
+                        details.querySelector('textarea').focus();
+                    };
+                    details.append(edit);
+                }
+                row.append(details);
+            } else if (item.kind === 'records' && item.action === 'hide') {
+                const note = document.createElement('small');
+                note.textContent = '연결된 기억과 도감 출력에도 영향을 줄 수 있어요.';
+                row.append(note);
+            }
+            panel.append(row);
+        }
+        panel.append(footer);
+        update();
+    }
+    refresh();
+    return panel;
 }

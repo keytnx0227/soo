@@ -13,7 +13,7 @@ for (const name of [
     'records/structured-editor-order.js', 'records/structured-summary-editor.js', 'records/records-view.js',
     'records/summary-combined-reading-view.js',
     'records/range-deletion-view.js',
-    'records/summary-audit.js', 'records/summary-audit-view.js',
+    'records/summary-audit.js', 'records/summary-audit-view.js', 'records/audit-proposals.js',
     'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'memory/atlas-editor.js', 'ui/popup-template.js',
     'ui/legacy-popup-layout.js', 'ui/appearance.js',
     'summary/compression-view.js',
@@ -353,20 +353,33 @@ try {
                     }],
                 };
                 const auditOwner = { store: {} };
+                const auditRecord = { id: 'preview-audit-first', structuredSummary: { data: { plot: ['First fixture meeting'] } } };
                 const auditScope = {
                     ...scope, getGenerationOwner: () => auditOwner, checkGenerationOwner() {},
                     getStringHash: value => value.length,
                     SillyTavern: { getContext: () => ({ chatId: 'audit-fixture', saveMetadata: async () => {} }) },
                     getSummaryRecordIndex: () => [{ id: 'preview-audit-first' }, { id: 'preview-audit-supplement' }],
                     buildSummaryContextDetails: () => tokenFixture,
+                    getAtlasProjection: () => ({}),
+                    getAtlasCorrections: () => ({}),
+                    getSummaryRecordsByIds: () => [auditRecord, { id: 'preview-audit-supplement', content: 'An extra note.' }],
+                    updateSummaryRecordLlmHidden: async (id, hidden) => { window.auditHidden = hidden; },
+                    getSummaryRecord: id => id === auditRecord.id ? auditRecord : { id, content: 'An extra note.' },
+                    updateSummaryRecordContent: async (id, content, options) => {
+                        window.auditApplied = auditRecord.structuredSummary = options.structuredSummary;
+                    },
                     openSummaryRecordEditor: async id => { window.auditEditedRecord = id; },
                     beginOperation: () => Symbol(), endOperation() {},
                     generateSummary: async prompt => {
                         window.auditPrompt = prompt;
                         if (window.failAudit) throw new Error('Mock audit failed');
+                        if (prompt.endsWith('주요 대사는 남겨줘.')) return '주요 대사를 유지하고 플롯을 줄이는 안이에요. <proposals>[{"ref":"R1","action":"edit","fields":{"plot":["첫 만남"]}},{"ref":"R2","action":"hide"}]</proposals>';
                         return '중복된 부분은 줄일 수 있어요. [R1] <b>literal</b> [R999]';
                     },
                 };
+                Object.assign(auditScope, load('records/audit-proposals.js', [
+                    'createAuditEditing', 'checkAuditProposal', 'applyAuditProposal', 'auditLabels', 'auditSavings',
+                ], auditScope));
                 Object.assign(auditScope, load('records/summary-audit.js', [
                     'buildAuditRequest', 'createAuditConversation', 'deleteAuditConversation', 'readAuditConversations', 'saveAuditConversation',
                 ], auditScope));
@@ -1475,6 +1488,20 @@ try {
         await tokenPreview.getByRole('button', { name: 'AI로 점검' }).click();
         await auditMessages.nth(3).waitFor();
         assert.equal(await currentRow.getAttribute('data-audit-session'), auditId);
+        const proposals = audit.locator('.stsm-audit-proposals');
+        await proposals.locator('summary').click();
+        await proposals.getByText('제안 편집').waitFor();
+        await page.screenshot({ path: fileURLToPath(new URL(`audit-compare-${width}.png`, output)), animations: 'disabled' });
+        await proposals.getByText('제안 편집').click();
+        await proposals.locator('textarea').fill('정원에서 첫 만남');
+        await proposals.getByText('제안 저장').click();
+        await proposals.locator('textarea').waitFor({ state: 'detached' });
+        assert.equal(await page.evaluate(() => window.auditApplied), undefined);
+        await proposals.getByText('전체 선택').click();
+        await proposals.getByText('2건 적용').click();
+        await proposals.getByText(/숨김 · 적용됨/).waitFor();
+        assert.equal(await page.evaluate(() => window.auditHidden), true);
+        assert.deepEqual(await page.evaluate(() => window.auditApplied.data.plot), ['정원에서 첫 만남']);
         assert.equal(await audit.getByRole('button', { name: '대화 고정 해제' }).getAttribute('aria-pressed'), 'true');
         const messagesHeight = await audit.locator('.stsm-memory-messages').evaluate(el => el.offsetHeight);
         await archive.press('ArrowDown');
@@ -1503,6 +1530,7 @@ try {
         await pinnedRow.press('Enter');
         await auditMessages.nth(3).waitFor();
         assert.equal(await currentRow.getAttribute('data-audit-session'), auditId);
+        assert.equal(await proposals.getByText(/적용됨/).count(), 2);
         await audit.getByRole('button', { name: '대화 삭제' }).click();
         await page.locator('.test-popup:not([hidden]) .test-submit').click();
         await auditMessages.first().waitFor({ state: 'detached' });

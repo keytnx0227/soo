@@ -461,9 +461,25 @@ export function refreshSummaryRecordSourceStates(root) {
 }
 
 async function showSummaryContextPreview() {
+    const content = document.createElement('div');
+    renderPreview();
+    await new Popup(content, POPUP_TYPE.TEXT, '', {
+        okButton: '닫기',
+        wide: true,
+        large: true,
+        allowVerticalScrolling: true,
+    }).show();
+
+    function renderPreview() {
+        const reading = content.querySelector('.stsm-summary-mode-toggle')?.getAttribute('aria-pressed') === 'true';
+        renderSummaryContextPreview(content, renderPreview);
+        if (reading) content.querySelector('.stsm-summary-mode-toggle')?.click();
+    }
+}
+
+function renderSummaryContextPreview(content, refresh) {
     const details = buildSummaryContextDetails({ includePreviewBlocks: true });
     const readingBlocks = details.previewBlocks || [];
-    const content = document.createElement('div');
     content.className = 'stsm-prompt-preview stsm-summary-combined-preview';
 
     if (!details.enabled || !details.sourceUnitCount) {
@@ -532,9 +548,9 @@ async function showSummaryContextPreview() {
             </div>
         `;
         const stats = content.querySelector('.stsm-summary-combined-stats');
-        content.addEventListener('pointerdown', event => {
+        content.onpointerdown = event => {
             if (stats.open && !stats.contains(event.target)) stats.open = false;
-        });
+        };
         stats.addEventListener('keydown', event => {
             if (event.key !== 'Escape' || !stats.open) return;
             event.preventDefault();
@@ -548,15 +564,11 @@ async function showSummaryContextPreview() {
     const actions = content.querySelector('.stsm-summary-combined-actions');
     actions.insertAdjacentHTML('beforeend', '<button type="button" class="menu_button interactable stsm-record-preview-audit">AI로 점검</button>');
     actions.querySelector('.stsm-record-preview-audit').addEventListener('click', () => {
-        openSummaryAudit().catch(error => toastr.error(error.message || '합본 점검을 열지 못했습니다.'));
+        openSummaryAudit().then(changed => {
+            if (changed && content.isConnected) refresh();
+        }).catch(error => toastr.error(error.message || '합본 점검을 열지 못했습니다.'));
     });
     bindRecordSectionBreakdown(content, details.blocks);
-    await new Popup(content, POPUP_TYPE.TEXT, '', {
-        okButton: '닫기',
-        wide: true,
-        large: true,
-        allowVerticalScrolling: true,
-    }).show();
 }
 
 function bindSummaryPreviewActions(content, text, blocks) {

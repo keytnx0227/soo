@@ -4043,6 +4043,51 @@
 .stsm-dialog-shell .stsm-summary-audit { flex: 1 1 0; min-height: 0; }
 .stsm-dialog-shell .stsm-summary-audit > :not(.stsm-memory-messages) { flex: 0 0 auto; }
 .stsm-dialog-shell .stsm-summary-audit .stsm-memory-messages { flex: 1 1 0; max-height: none; }
+.stsm-audit-proposals {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    container-type: inline-size;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.stsm-audit-proposals :is(header, footer, label) {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+.stsm-audit-proposals :is(header, footer) { justify-content: space-between; }
+.stsm-audit-proposals > section {
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--stsm-surface, var(--black10a));
+}
+.stsm-audit-proposals > section:has(input:checked) {
+    box-shadow: inset 3px 0 var(--stsm-accent-fill, currentColor);
+}
+.stsm-audit-proposals label > span { flex: 1 1 105px; font-weight: 600; }
+.stsm-audit-proposals small { font-size: 11px; color: var(--stsm-muted, inherit); }
+.stsm-audit-proposals details { margin-top: 6px; }
+.stsm-audit-proposals summary { cursor: pointer; font-size: 12px; font-weight: 600; }
+.stsm-audit-proposals details > section { margin: 10px 0; font-size: 12px; }
+.stsm-audit-diff { display: grid; gap: 5px; margin-top: 5px; }
+.stsm-audit-diff > div {
+    padding: 8px;
+    border-radius: 6px;
+    min-width: 0;
+    background: color-mix(in srgb, #dc685f 10%, transparent);
+}
+.stsm-audit-diff > div + div { background: color-mix(in srgb, #37b884 13%, transparent); }
+.stsm-audit-diff p { margin: 3px 0 0; white-space: pre-wrap; line-height: 1.6; }
+.stsm-audit-diff textarea { width: 100%; margin: 4px 0 0; }
+.stsm-audit-proposals .menu_button { width: auto; white-space: nowrap; font-size: 12px; }
+.stsm-audit-proposals details > button { display: inline-flex; margin-right: 4px; }
+.stsm-audit-proposals [hidden] { display: none !important; }
+@container (min-width: 490px) {
+    .stsm-audit-diff { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .stsm-memory-citation { font: inherit; color: var(--SmartThemeQuoteColor); border: none; background: transparent; padding: 0 3px; text-decoration: underline; cursor: pointer; }
 
 .stsm-token-usage {
