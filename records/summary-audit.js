@@ -74,8 +74,8 @@ export function buildAuditRequest(details, session, question, getRecord, editing
     const changed = Boolean(session.fingerprint && session.fingerprint !== fingerprint);
     const history = session.turns.slice(-12).map(({ role, text, proposals }) => ({
         role, text,
-        ...(Array.isArray(proposals) && { proposals: proposals.map(({ ref, action, fields, applied }) =>
-            ({ ref, action, fields: applied ? undefined : fields, applied: Boolean(applied) })) }),
+        ...(Array.isArray(proposals) && { proposals: proposals.map(({ ref, action, fields, applied, versionSeq }) =>
+            ({ ref, action, fields: applied ? undefined : fields, applied: versionSeq ? Boolean(editing?.active?.has(versionSeq)) : Boolean(applied) })) }),
     }));
     const prompt = `# Combined memory audit
 You are reviewing the current memory injected into a fictional roleplay prompt. Reply in the user's language (default: Korean). Keep recommendations practical and prioritized. Prefer short plain-text headings and bullets over heavy formatting.

@@ -2,6 +2,7 @@ import { createId } from '../core/utils.js';
 import { normalizeFeelings } from './people-feelings.js';
 import { getSummaryRecords, filterLlmVisibleSummaryRecords } from '../summary/summary-store.js';
 import { captureAtlasAnchors } from './atlas-anchor-transaction.js';
+import { auditProjection } from '../records/audit-history.js';
 
 const METADATA_KEY = 'sumi_chat_summarizer';
 const CATEGORIES = Object.freeze(['people', 'items', 'commitments', 'events', 'world', 'perceptions']);
@@ -27,6 +28,12 @@ export async function saveAtlasEntityCorrection(category, entityId, fields) {
     const previous = structuredClone(store.corrections[category]);
     const normalizedFields = normalizeCorrectionFields(fields, category);
     const current = store.corrections[category][String(entityId)];
+    const history = SillyTavern.getContext().chatMetadata[METADATA_KEY].auditHistory;
+    if (history) {
+        for (const [key, field] of Object.entries(normalizedFields)) {
+            if (JSON.stringify(field) !== JSON.stringify(current?.fields?.[key])) field.auditAfter = history.sequence;
+        }
+    }
     setCorrectionEntry(store, category, entityId, {
         fields: normalizedFields,
         excluded: Boolean(current?.excluded),
@@ -73,6 +80,7 @@ export async function setAtlasEntityLlmHidden(category, entityId, llmHidden) {
         fields: current?.fields || {},
         excluded: Boolean(current?.excluded),
         llmHidden: Boolean(llmHidden),
+        visibilityAfter: SillyTavern.getContext().chatMetadata[METADATA_KEY].auditHistory?.sequence,
     });
     try {
         await SillyTavern.getContext().saveMetadata();
@@ -265,13 +273,16 @@ export async function setPerceptionPinned(entityId, pinned) {
     notifyAtlasChanged();
 }
 
-export async function updateManualAtlasEntry(category, entityId, value) {
+export async function updateManualAtlasEntry(category, entityId, value, visible = null, readBase = null) {
     assertCategory(category);
     const store = getAtlasStore();
     const previousEntries = structuredClone(store.manual[category]);
     const previousTranslations = structuredClone(store.translations[category]);
     const id = String(entityId);
     let updated = null;
+    const history = SillyTavern.getContext().chatMetadata[METADATA_KEY].auditHistory;
+    const changes = history ? (auditProjection(history).atlas.get(category) || []).filter(change => change.id === id) : [];
+    const base = changes.some(change => change.active && change.values) ? readBase?.() : null;
     if (category === 'perceptions') {
         const existing = store.manual.perceptions.find(slot => slot.id === id);
         const candidate = existing && normalizeManualAtlasEntry(category, { ...existing, ...value });
@@ -288,6 +299,19 @@ export async function updateManualAtlasEntry(category, entityId, value) {
             createdAt: entry.createdAt,
             updatedAt: new Date().toISOString(),
         });
+        if (updated && changes.length) {
+            const paths = new Set(changes.flatMap(change => Object.keys(change.values || {})));
+            for (const path of paths) {
+                const keys = path.split('.');
+                const read = obj => keys.reduce((target, key) => target?.[key], obj);
+                if (JSON.stringify(read(updated)) !== JSON.stringify(read(visible || entry))) {
+                    updated.auditAfter = { ...updated.auditAfter, [path]: history.sequence };
+                } else if (visible && changes.some(change => change.active && Object.hasOwn(change.values || {}, path))) {
+                    const target = keys.length === 1 ? updated : updated[keys[0]];
+                    if (target) target[keys.at(-1)] = read(base || entry);
+                }
+            }
+        }
         return updated;
     });
     if (!updated) throw new Error('수정할 직접 추가 도감 항목을 찾지 못했습니다.');
@@ -411,6 +435,7 @@ function normalizeManualAtlasEntry(category, value) {
     if (!value || typeof value !== 'object') return null;
     const createdAt = String(value.createdAt || new Date().toISOString());
     const common = {
+        ...(value.auditAfter && { auditAfter: { ...value.auditAfter } }),
         id: String(value.id || createId(`${category}-manual`)),
         allowAutoUpdate: Boolean(value.allowAutoUpdate),
         appliedThroughId: Math.max(0, Number(value.appliedThroughId) || 0),
@@ -555,13 +580,17 @@ function normalizeCorrection(value, category) {
     const fields = normalizeCorrectionFields(value.fields, category);
     const excluded = Boolean(value.excluded);
     const llmHidden = Boolean(value.llmHidden);
-    return Object.keys(fields).length || excluded || llmHidden ? { fields, excluded, llmHidden } : null;
+    const visibilityAfter = Number(value.visibilityAfter) || 0;
+    return Object.keys(fields).length || excluded || llmHidden || visibilityAfter
+        ? { fields, excluded, llmHidden, ...(visibilityAfter && { visibilityAfter }) } : null;
 }
 
 function setCorrectionEntry(store, category, entityId, correction) {
     const id = String(entityId);
-    if (Object.keys(correction.fields).length || correction.excluded || correction.llmHidden) {
+    const visibilityAfter = correction.visibilityAfter ?? store.corrections[category][id]?.visibilityAfter;
+    if (Object.keys(correction.fields).length || correction.excluded || correction.llmHidden || visibilityAfter) {
         store.corrections[category][id] = {
+            ...(visibilityAfter && { visibilityAfter }),
             fields: structuredClone(correction.fields),
             excluded: Boolean(correction.excluded),
             llmHidden: Boolean(correction.llmHidden),
@@ -580,6 +609,7 @@ function normalizeCorrectionFields(value, category = null) {
             appliedThroughId: Math.max(0, Number(entry.appliedThroughId) || 0),
             locked: Boolean(entry.locked),
             editedAt: String(entry.editedAt || new Date().toISOString()),
+            ...(entry.auditAfter && { auditAfter: Number(entry.auditAfter) }),
         }];
     }).filter(([, entry]) => entry));
     return category === 'people' ? normalizePeopleCorrectionPaths(normalized) : normalized;

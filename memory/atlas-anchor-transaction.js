@@ -6,7 +6,7 @@ export function captureAtlasAnchors(root, readRecords) {
     const categories = ATLAS_LAYER_CATEGORIES.filter(category => Array.isArray(original?.[category]) && original[category].length);
     if (!categories.length) return { apply() {}, rollback() {} };
     const previous = structuredClone(original);
-    const inventory = (category, records) => buildAtlasLayers(category, { records,
+    const inventory = (category, records) => buildAtlasLayers(category, { records, history: root.auditHistory,
         reviews: root.atlas.reviews || [], manual: root.atlas.manual?.[category] || [], corrections: root.atlas.corrections?.[category] || {} });
     const beforeRecords = readRecords();
     const before = new Map(categories.map(category => [category, resolveAtlasLayerOrder(inventory(category, beforeRecords), previous[category])]));

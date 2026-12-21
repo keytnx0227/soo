@@ -1,19 +1,13 @@
 import { getStringHash } from '../../../../../scripts/utils.js';
 import { getTokenCount } from '../../../../../scripts/tokenizers.js';
 import { createId } from '../core/utils.js';
-import { getSummaryRecord, getSummaryRecordsByIds, updateSummaryRecordContent, updateSummaryRecordLlmHidden } from '../summary/summary-store.js';
-import { getAtlasProjection } from '../memory/atlas-projection-service.js';
-import { getAtlasCorrections, getAtlasEntityCorrection, saveAtlasEntityCorrection, setAtlasEntityLlmHidden, updateManualAtlasEntry } from '../memory/atlas-metadata.js';
+import { getSummaryRecord, getSummaryRecordsByIds, publishSummaryRecordsChanged } from '../summary/summary-store.js';
+import { getAtlasProjection, invalidateAtlasProjection } from '../memory/atlas-projection-service.js';
+import { getAtlasCorrections, getAtlasEntityCorrection } from '../memory/atlas-metadata.js';
+import { appendAuditVersion, checkoutAuditVersion, auditProjection, auditCategories } from './audit-history.js';
+import { saveAuditConversation } from './summary-audit.js';
+import { checkGenerationOwner } from './generation-conversation.js';
 
-const categories = {
-    records: ['기억', 'title plot continuityChanges quotes content'],
-    people: ['인물', 'role age occupation appearance affiliations traits voice lastKnownState.location lastKnownState.physicalCondition'],
-    items: ['아이템', 'facts functions lastKnownState.owner lastKnownState.holder lastKnownState.location lastKnownState.condition lastKnownState.status'],
-    events: ['사건', 'summary location date shift'],
-    world: ['세계 설정', 'content'],
-    commitments: ['서약', 'terms conditions deadline facts statusReason'],
-    perceptions: ['인식', 'facts impression'],
-};
 export const auditLabels = {
     title: '제목', plot: '플롯', continuityChanges: '연속성 변화', quotes: '주요 대사', content: '내용',
     role: '역할', age: '나이', occupation: '직업', appearance: '외형', affiliations: '소속', traits: '성격', voice: '말투',
@@ -25,14 +19,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 
 function snapshot(kind, id, atlas, cache) {
-    if (!Object.hasOwn(categories, kind) || typeof id !== 'string' || !id) return null;
+    if (!Object.hasOwn(auditCategories, kind) || typeof id !== 'string' || !id || Object.hasOwn(Object.prototype, id)) return null;
     const record = kind === 'records';
     const entity = record ? (cache ? cache.records.get(id) : getSummaryRecord(id)) : atlas[kind]?.find(item => String(item.id) === id);
     if (!entity) return null;
     const data = record ? entity.contentEdited ? { content: entity.content }
         : entity.compression?.data || entity.structuredSummary?.data || { content: entity.content } : entity;
     const fields = {};
-    for (const path of categories[kind][1].split(' ')) {
+    for (const path of auditCategories[kind][1].split(' ')) {
         let value = path.split('.').reduce((item, key) => item?.[key], data);
         if (Array.isArray(value)) {
             if (!value.length) continue;
@@ -48,7 +42,7 @@ function snapshot(kind, id, atlas, cache) {
     return { entity, data, fields, hidden, stamp: String(getStringHash(JSON.stringify(source))) };
 }
 
-export function createAuditEditing(session, blocks = []) {
+export function createAuditEditing(session, blocks = [], history) {
     const atlas = getAtlasProjection();
     const ids = blocks.filter(block => block.kind === 'records').flatMap(block => block.entryIds || []);
     const records = new Map(getSummaryRecordsByIds(ids).filter(Boolean).map(record => [String(record.id), record]));
@@ -58,7 +52,8 @@ export function createAuditEditing(session, blocks = []) {
     const hidden = [];
     for (const turn of session.turns) {
         for (const item of turn.proposals || []) {
-            if (!item.applied || item.action !== 'hide' || targets.has(item.ref)) continue;
+            if (!item.applied || item.action !== 'hide' || targets.has(item.ref)
+                || (item.versionSeq && (!history || !auditProjection(history).active.has(item.versionSeq)))) continue;
             const current = snapshot(item.kind, item.id, atlas);
             if (!current?.hidden) continue;
             const { ref, kind, id, label, tokens } = item;
@@ -81,7 +76,7 @@ export function createAuditEditing(session, blocks = []) {
             }
             ref = saved.ref;
         }
-        const label = categories[kind][0] + ' · ' + (block.entryLabels?.[index] || ref);
+        const label = auditCategories[kind][0] + ' · ' + (block.entryLabels?.[index] || ref);
         // Only allow fields whose existing contents were actually rendered.
         const editable = {};
         for (const [key, value] of Object.entries(current.fields)) {
@@ -102,7 +97,7 @@ export function createAuditEditing(session, blocks = []) {
             'Only these previously hidden targets accept action "show": ' + JSON.stringify(hidden),
         ].join('\n');
     }
-    return { entry, refs, hidden, instructions, parse: answer => parseAnswer(answer, targets) };
+    return { entry, refs, hidden, instructions, active: history && auditProjection(history).active, parse: answer => parseAnswer(answer, targets) };
 }
 
 function parseAnswer(answer, targets) {
@@ -166,37 +161,68 @@ export function checkAuditProposal(item) {
     return { ...current, frontier: atlas?.frontierId };
 }
 
-export async function applyAuditProposal(item) {
-    const { kind, id, action, fields } = item;
-    const { entity, data, frontier } = checkAuditProposal(item);
-    if (action !== 'edit') {
-        if (kind === 'records') return updateSummaryRecordLlmHidden(id, action === 'hide');
-        return setAtlasEntityLlmHidden(kind, id, action === 'hide');
+function versionChange(item) {
+    const { entity } = checkAuditProposal(item);
+    const change = { ...item };
+    if (item.action !== 'edit') return change;
+    const values = {};
+    for (const [key, value] of Object.entries(item.fields)) {
+        if (same(value, item.before[key])) continue;
+        if (key === 'quotes') {
+            values.quotes = value.map(line => {
+                const split = line.indexOf(':');
+                return { speaker: line.slice(0, split).trim(), text: line.slice(split + 1).trim() };
+            });
+        } else if (item.kind === 'perceptions' && key === 'facts') {
+            values.facts = value.map(text => ({ text, id: entity.facts.find(f => f.text === text)?.id || createId('perception-fact') }));
+        } else values[key] = value;
     }
-    if (kind === 'records') {
-        const options = { userEdit: true, contentEdited: Boolean(fields.content) };
-        const next = { ...data, ...fields };
-        if (fields.quotes) next.quotes = fields.quotes.map(line => {
-            const i = line.indexOf(':');
-            return { speaker: line.slice(0, i).trim(), text: line.slice(i + 1).trim() };
-        });
-        if (!fields.content) {
-            if (entity.compression) options.compressionData = next;
-            else options.structuredSummary = { ...entity.structuredSummary, data: next };
+    return { ...change, values };
+}
+
+// Write the new head and the chat's approval badges in a single metadata save.
+async function persistHistory(owner, history, save) {
+    checkGenerationOwner(owner);
+    const previous = owner.store.auditHistory;
+    owner.store.auditHistory = history;
+    try {
+        await save();
+    } catch (error) {
+        if (owner.store.auditHistory === history) {
+            if (previous) owner.store.auditHistory = previous;
+            else delete owner.store.auditHistory;
         }
-        return updateSummaryRecordContent(id, fields.content || entity.content, options);
+        throw error;
+    } finally {
+        invalidateAtlasProjection();
     }
-    if (kind === 'perceptions') {
-        const facts = fields.facts?.map(text => ({ text, id: entity.facts.find(f => f.text === text)?.id || createId('perception-fact') }));
-        return updateManualAtlasEntry(kind, id, { hasBaseline: true, appliedThroughId: frontier,
-            facts: facts ?? entity.facts, impression: fields.impression ?? entity.impression });
+    checkGenerationOwner(owner);
+    publishSummaryRecordsChanged();
+    window.dispatchEvent(new CustomEvent('stsm:atlas-changed'));
+}
+
+export async function applyAuditProposals(owner, session, items) {
+    checkGenerationOwner(owner);
+    if (!items.length) throw new Error('적용할 변경을 선택해주세요.');
+    const changes = items.map(versionChange);
+    const history = appendAuditVersion(owner.store.auditHistory, session, changes, getAtlasProjection().frontierId);
+    for (const item of items) {
+        item.applied = true;
+        item.versionSeq = history.sequence;
     }
-    const corrections = getAtlasEntityCorrection(kind, id)?.fields || {};
-    const editedAt = new Date().toISOString();
-    for (const [key, value] of Object.entries(fields)) {
-        if (!same(value, item.before[key])) corrections[key] = {
-            value, appliedThroughId: frontier, editedAt, locked: Boolean(corrections[key]?.locked),
-        };
+    try {
+        await persistHistory(owner, history, () => saveAuditConversation(owner, session));
+    } catch (error) {
+        for (const item of items) {
+            delete item.applied;
+            delete item.versionSeq;
+        }
+        throw error;
     }
-    return saveAtlasEntityCorrection(kind, id, corrections);
+}
+
+export async function switchAuditVersion(owner, id, head) {
+    checkGenerationOwner(owner);
+    const history = checkoutAuditVersion(owner.store.auditHistory, id, head);
+    await persistHistory(owner, history, () => SillyTavern.getContext().saveMetadata());
 }

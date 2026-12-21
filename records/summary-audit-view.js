@@ -5,7 +5,9 @@ import { getSummaryRecordIndex } from '../summary/summary-store.js';
 import { buildSummaryContextDetails } from '../summary/summary-context.js';
 import { openSummaryRecordEditor } from './record-detail-view.js';
 import { showAuditComparison, highlightAuditChanges } from './audit-comparison.js';
-import { createAuditEditing, checkAuditProposal, applyAuditProposal, auditLabels, auditSavings } from './audit-proposals.js';
+import { createAuditEditing, checkAuditProposal, applyAuditProposals, auditLabels, auditSavings } from './audit-proposals.js';
+import { showAuditHistory } from './audit-history-view.js';
+import { auditProjection } from './audit-history.js';
 import { getGenerationOwner, checkGenerationOwner } from './generation-conversation.js';
 import { buildAuditRequest, createAuditConversation, deleteAuditConversation, readAuditConversations, saveAuditConversation } from './summary-audit.js';
 
@@ -41,6 +43,9 @@ async function showSummaryAudit(owner) {
                 <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
             </button>
             <nav class="stsm-summary-audit-menu" data-audit-menu aria-label="점검 대화 목록" hidden></nav>
+            <button type="button" class="menu_button menu_button_icon" data-audit-history title="AI 변경 이력" aria-label="AI 변경 이력">
+                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+            </button>
             <button type="button" class="menu_button menu_button_icon" data-audit-pin title="대화 고정" aria-label="대화 고정" aria-pressed="false">
                 <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
             </button>
@@ -94,6 +99,7 @@ async function showSummaryAudit(owner) {
         pin.title = saved?.pinned ? '대화 고정 해제' : '대화 고정';
         pin.setAttribute('aria-label', pin.title);
         pin.disabled = remove.disabled = busy || !saved;
+        $('[data-audit-history]').disabled = busy;
         picker.disabled = input.disabled = busy;
         if (busy) setMenuOpen(false);
     };
@@ -151,7 +157,7 @@ async function showSummaryAudit(owner) {
             operation = beginOperation('summary-audit', '합본 AI 점검 중');
             const details = buildSummaryContextDetails({ includePreviewBlocks: true });
             const liveIds = new Set(getSummaryRecordIndex().map(record => String(record.id)));
-            const editing = createAuditEditing(session, details.previewBlocks);
+            const editing = createAuditEditing(session, details.previewBlocks, owner.store.auditHistory);
             const request = buildAuditRequest(details, session, question, id => liveIds.has(id), editing);
             const answer = (await generateSummary(request.prompt)).trim();
             if (!answer) throw new Error('점검 답변이 비어 있습니다. 다시 시도해주세요.');
@@ -185,7 +191,6 @@ async function showSummaryAudit(owner) {
         if (busy || pending || !items.length) return;
         startTask(async () => {
             let operation;
-            let applied = 0;
             busy = true;
             messages.inert = true;
             renderArchive();
@@ -201,23 +206,15 @@ async function showSummaryAudit(owner) {
                     catch (error) { items[0].fields = previous; throw error; }
                     status.textContent = '제안만 저장했어요. 원본은 그대로예요.';
                 } else {
-                    items.forEach(checkAuditProposal);
                     operation = beginOperation('summary-audit-apply', '점검 수정안 적용 중');
-                    for (const item of items) {
-                        checkGenerationOwner(owner);
-                        await applyAuditProposal(item);
-                        item.applied = true;
-                        changed = true;
-                        applied++;
-                        await saveAuditConversation(owner, session);
-                    }
-                    status.textContent = applied + '건을 적용했어요.';
+                    await applyAuditProposals(owner, session, items);
+                    changed = true;
+                    status.textContent = items.length + '건을 한 버전으로 적용했어요.';
                 }
                 archive = readAuditConversations(owner);
                 refresh();
             } catch (error) {
-                if (applied) refresh();
-                status.textContent = (applied ? applied + '건 적용 후 중단: ' : '') + error.message;
+                status.textContent = error.message;
             } finally {
                 if (operation) endOperation(operation);
                 busy = messages.inert = false;
@@ -227,6 +224,15 @@ async function showSummaryAudit(owner) {
         });
     }
 
+    $('[data-audit-history]').onclick = async () => {
+        try {
+            if (await showAuditHistory(session.id, undefined, owner)) {
+                changed = true;
+                render();
+                status.textContent = '변경 이력을 반영했어요.';
+            }
+        } catch (error) { status.textContent = error.message; }
+    };
     picker.addEventListener('click', () => setMenuOpen(menu.hidden, menu.hidden));
     menu.addEventListener('click', event => {
         const option = event.target.closest('[data-audit-session]');
@@ -391,7 +397,8 @@ function proposalPanel(items, run, owner) {
             const check = row.querySelector('input');
             const delta = auditSavings(item);
             row.querySelector('span').textContent = item.label;
-            row.querySelector('small').textContent = labelFor[item.action] + ' · ' + (item.applied ? '적용됨' : (delta > 0 ? '−' : '+') + Math.abs(delta) + ' tok');
+            const inactive = item.versionSeq && (!owner.store.auditHistory || !auditProjection(owner.store.auditHistory).active.has(item.versionSeq));
+            row.querySelector('small').textContent = labelFor[item.action] + ' · ' + (inactive ? '비활성' : item.applied ? '적용됨' : (delta > 0 ? '−' : '+') + Math.abs(delta) + ' tok');
             check.hidden = check.disabled = Boolean(item.applied);
             if (!item.applied) checks.push(check);
             check.onchange = () => {
@@ -404,7 +411,7 @@ function proposalPanel(items, run, owner) {
                 expand.type = 'button';
                 expand.className = 'menu_button stsm-audit-expand';
                 expand.innerHTML = '<i class="fa-solid fa-expand" aria-hidden="true"></i>크게 보기';
-                const index = review.push({ item, check }) - 1;
+                const index = review.push({ item, check, inactive }) - 1;
                 expand.onclick = () => showAuditComparison(review, index, owner);
                 const details = document.createElement('details');
                 details.innerHTML = '<summary>변경 비교</summary>';

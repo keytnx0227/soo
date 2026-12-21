@@ -8,6 +8,7 @@ import { createRecordDeletionPlan } from './range-deletion.js';
 import { compareRecordPosition, hasMessageRange, positionAfter, recordPosition } from './record-placement.js';
 import { getCoveredRanges } from './range-utils.js';
 import { captureAtlasAnchors } from '../memory/atlas-anchor-transaction.js';
+import { projectAuditRecord, preserveAuditBase } from '../records/audit-history.js';
 
 const METADATA_KEY = 'sumi_chat_summarizer';
 const COMPRESSION_CONTENT_MIGRATION_VERSION = 1;
@@ -32,14 +33,14 @@ export function getSummaryRecords() {
 export function getSummaryRecordIndex() {
     const store = getStore();
     const mode = resolveCompressionMode();
-    return getModeRecords(store.records, mode).map(record => toRecordIndexEntry(record, mode));
+    return getModeRecords(store.records, mode).map(record => toRecordIndexEntry(record, mode, store.auditHistory));
 }
 
 export function getSummaryRecordSourceIndex() {
     const store = getStore();
     const mode = resolveCompressionMode();
     return getModeRecords(store.records, mode).map(record => ({
-        ...toRecordIndexEntry(record, mode),
+        ...toRecordIndexEntry(record, mode, store.auditHistory),
         sourceFingerprint: record.sourceFingerprint ? structuredClone(record.sourceFingerprint) : null,
     }));
 }
@@ -153,7 +154,8 @@ export function getCompressionRecordMode(record) {
         : COMPRESSION_MODES.INTEGRATED;
 }
 
-function toRecordIndexEntry(record, mode) {
+function toRecordIndexEntry(record, mode, history) {
+    if (history) record = projectAuditRecord(record, history);
     return {
         id: record.id,
         title: record.structuredSummary?.data?.title || null,
@@ -573,7 +575,9 @@ export async function updateSummaryRecordContent(recordId, content, {
         if (keepLegacyContent) nextRecord.legacyContent = normalizedContent;
         else delete nextRecord.legacyContent;
 
-        if (userEdit && (JSON.stringify(record.structuredSummary?.data) !== JSON.stringify(nextRecord.structuredSummary?.data)
+        if (store.auditHistory) preserveAuditBase(record, previousRuntimeRecord, nextRecord, store.auditHistory.sequence, userEdit);
+        if (userEdit && (JSON.stringify(record.auditAfter) !== JSON.stringify(nextRecord.auditAfter)
+            || JSON.stringify(record.structuredSummary?.data) !== JSON.stringify(nextRecord.structuredSummary?.data)
             || JSON.stringify(record.compression?.data) !== JSON.stringify(nextRecord.compression?.data)
             || ((record.legacyContent || '') !== (nextRecord.legacyContent || '') && previousRuntimeRecord.content !== normalizedContent))) {
             nextRecord.userEditedAt = nextRecord.updatedAt;
@@ -737,6 +741,7 @@ export async function updateSummaryRecordLlmHidden(recordId, llmHidden) {
         updatedRecord = {
             ...record,
             llmHidden: Boolean(llmHidden),
+            ...(store.auditHistory && { auditAfter: { ...record.auditAfter, llmHidden: store.auditHistory.sequence } }),
             updatedAt: new Date().toISOString(),
         };
         return updatedRecord;
@@ -911,6 +916,7 @@ function normalizeRecords(records) {
                 segmentedCompressedBy: normalizeOptionalId(record.segmentedCompressedBy),
                 pinned: Boolean(record.pinned),
                 llmHidden: Boolean(record.llmHidden),
+                ...(record.auditAfter && { auditAfter: { ...record.auditAfter } }),
                 batchId: normalizeOptionalId(record.batchId),
                 startId: record.startId === null ? null : Math.max(0, Number(record.startId) || 0),
                 endId: record.endId === null ? null : Math.max(0, Number(record.endId) || 0),
@@ -953,12 +959,15 @@ function normalizeRecords(records) {
 }
 
 function hydrateRecord(record, renderSettings = getRecordRenderSettings(), mode = getCompressionMode()) {
+    const history = renderSettings.auditHistory;
+    if (history) record = projectAuditRecord(record, history);
     const cacheKey = createRecordRenderCacheKey(record, renderSettings);
     let rendered = recordRenderCache.get(record.id);
-    if (rendered?.key !== cacheKey) {
+    if (rendered?.key !== cacheKey || rendered.history !== history) {
         const content = renderRecordContent(record, renderSettings);
         rendered = {
             key: cacheKey,
+            history,
             content,
             contentHash: createContentHash(content),
         };
@@ -985,6 +994,7 @@ function normalizeManualRecord(value) {
 function getRecordRenderSettings() {
     const settings = getSettings().summarization;
     return {
+        auditHistory: getStore().auditHistory,
         summaryTemplate: settings.summaryContentTemplate,
         summaryOutputSections: settings.summaryOutputSections,
         compressionTemplate: settings.compressionContentTemplate,

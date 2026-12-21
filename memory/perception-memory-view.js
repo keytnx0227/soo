@@ -159,7 +159,8 @@ async function editPerception(slot = null) {
                     appliedThroughId: getAtlasProjection().frontierId,
                     facts: texts.map(text => ({ id: slot?.facts.find(fact => fact.text === text)?.id || createId('perception-fact'), text })),
                     impression: form.querySelector('[data-impression]').value.trim() || null };
-                if (slot) await updateManualAtlasEntry('perceptions', slot.id, value);
+                if (slot) await updateManualAtlasEntry('perceptions', slot.id, value, slot,
+                    () => getAtlasProjection({ includeAudit: false }).perceptions.find(entry => entry.id === slot.id));
                 else await addManualAtlasEntry('perceptions', value);
                 return true;
             } catch (error) { form.querySelector('[data-error]').textContent = error.message; return false; }

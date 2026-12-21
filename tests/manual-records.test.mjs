@@ -7,6 +7,7 @@ import * as placement from '../summary/record-placement.js';
 import * as references from '../summary/compression-references.js';
 import * as ranges from '../summary/range-utils.js';
 import * as format from '../summary/compression-format.js';
+import * as history from '../records/audit-history.js';
 import { renderStructuredSummary, normalizeStructuredSummaryData } from '../summary/summary-format.js';
 import { resolveSegmentedRecall, selectSegmentedRecallWithinBudget } from '../memory/segmented-recall.js';
 import { createRecordDeletionPlan } from '../summary/range-deletion.js';
@@ -27,7 +28,7 @@ async function setup(mode = 'segmented') {
     const context = { chat: [], chatMetadata: {}, saveMetadata: async () => {} };
     const settings = { summarization: { compressionMode: mode } };
     const scope = {
-        ...placement, ...ranges, ...references, ...format, structuredClone, renderStructuredSummary,
+        ...placement, ...ranges, ...references, ...format, ...history, structuredClone, renderStructuredSummary,
         captureAtlasAnchors, createRecordDeletionPlan, createId: prefix => `${prefix}-${++sequence}`,
         getSettings: () => settings, saveSettings() {}, getStringHash: value => value,
         normalizeSourceFingerprint: value => value || null,
@@ -522,7 +523,7 @@ test('a saved audit draft survives backup and edits the pinned original without 
     const parent = await scope.addCompressedSummaryRecord({ sourceRecordIds: [a.id, b.id], compressionData: compact([a, b]) });
     await scope.updateSummaryRecordPinned(a.id, true);
     const audit = await loadModule('../records/audit-proposals.js', {
-        ...scope, getAtlasProjection: () => ({}), getAtlasCorrections: () => ({}),
+        ...scope, getAtlasProjection: () => ({ frontierId: 19 }), getAtlasCorrections: () => ({}), invalidateAtlasProjection() {},
     });
     await loadModule('../records/summary-audit.js', Object.assign(audit, { checkGenerationOwner() {} }));
     const session = audit.createAuditConversation();
@@ -532,18 +533,86 @@ test('a saved audit draft survives backup and edits the pinned original without 
     session.references = request.references;
     session.turns.push({ role: 'assistant', ...editing.parse('<proposals>[{"ref":"R1","action":"edit","fields":{"plot":["Scene"]}}]</proposals>') });
     await audit.saveAuditConversation({ store: context.chatMetadata.sumi_chat_summarizer }, session);
-    const backup = await loadModule('../summary/chat-data-transfer.js', { structuredClone, SillyTavern: scope.SillyTavern });
+    const backup = await loadModule('../summary/chat-data-transfer.js', { ...history, structuredClone, SillyTavern: scope.SillyTavern });
     const serialized = JSON.stringify(backup.createCurrentChatBackup());
     const { data } = await backup.readChatBackup({ text: async () => serialized });
     context.chatMetadata = { sumi_chat_summarizer: data };
     const [restored] = audit.readAuditConversations({ store: data });
-    await audit.applyAuditProposal(restored.turns[0].proposals[0]);
+    await audit.applyAuditProposals({ store: data }, restored, restored.turns[0].proposals);
     const edited = scope.getSummaryRecord(a.id);
     assert.equal(edited.structuredSummary.data.plot[0], 'Scene');
     assert.equal(edited.pinned, true);
     assert.equal(edited.segmentedCompressedBy, parent.id);
     assert.equal(scope.getSummaryRecord(parent.id).compression.data.segments[0].sourceRecordId, a.id);
-    assert.ok(edited.userEditedAt);
+    assert.equal(edited.userEditedAt, null);
+    assert.equal(data.records.find(r => r.id === a.id).structuredSummary.data.plot[0], 'Original scene');
+    const exported = JSON.stringify(backup.createCurrentChatBackup());
+    const broken = JSON.parse(exported);
+    broken.data.auditHistory.groups[0].versions[0].parent = 999;
+    await assert.rejects(backup.readChatBackup({ text: async () => JSON.stringify(broken) }), /버전 연결/);
+    broken.data.auditHistory.groups[0].versions[0].parent = 0;
+    broken.data.auditHistory.groups[0].versions[0].changes[0].values.memoryUpdates = {};
+    await assert.rejects(backup.readChatBackup({ text: async () => JSON.stringify(broken) }), /변경 이력/);
+    context.chatMetadata = { sumi_chat_summarizer: (await backup.readChatBackup({ text: async () => exported })).data };
+    const owner = { store: context.chatMetadata.sumi_chat_summarizer };
+    await audit.deleteAuditConversation(owner, restored.id);
+    assert.equal(scope.getSummaryRecord(a.id).structuredSummary.data.plot[0], 'Scene');
+    await audit.switchAuditVersion(owner, restored.id, 0);
+    assert.equal(scope.getSummaryRecord(a.id).structuredSummary.data.plot[0], 'Original scene');
+});
+
+test('independent audit heads, branch checkout, manual field precedence, visibility and regeneration', async () => {
+    const { context, scope, add } = await setup();
+    const record = await add('30', 0, 10);
+    const root = context.chatMetadata.sumi_chat_summarizer;
+    const approve = (id, values, action = 'edit') => {
+        root.auditHistory = history.appendAuditVersion(root.auditHistory, { id, turns: [{ text: id }] },
+            [{ kind: 'records', id: record.id, action, ...(action === 'edit' && { values }) }], 10);
+    };
+    const go = (id, seq) => { root.auditHistory = history.checkoutAuditVersion(root.auditHistory, id, seq); };
+    const read = () => scope.getSummaryRecord(record.id);
+    const plot = () => read().structuredSummary.data.plot[0];
+    approve('A', { plot: ['10'] });
+    approve('B', { plot: ['5'] });
+    go('A', 0);
+    assert.equal(plot(), '5');
+    go('B', 0);
+    assert.equal(plot(), '30');
+    go('A', 1);
+    assert.equal(plot(), '10');
+    const edit = async patch => {
+        const current = read();
+        await scope.updateSummaryRecordContent(record.id, current.content, { userEdit: true,
+            structuredSummary: { ...current.structuredSummary, data: { ...current.structuredSummary.data, ...patch } } });
+    };
+    await edit({ title: 'manual' });
+    go('A', 0);
+    assert.equal(plot(), '30');
+    go('A', 1);
+    await edit({ plot: ['manual plot'] });
+    go('B', 2);
+    assert.equal(plot(), 'manual plot');
+    approve('A', { plot: ['branch'] });
+    assert.equal(plot(), 'branch');
+    go('A', 1);
+    approve('A', { title: 'alternate' });
+    assert.deepEqual([...history.auditProjection(root.auditHistory).active].sort(), [1, 2, 4]);
+    assert.equal(scope.getSummaryRecordIndex()[0].title, 'alternate');
+    go('A', 3);
+    assert.equal(scope.getSummaryRecordIndex()[0].title, 'manual');
+    assert.equal(plot(), 'branch');
+    approve('A', {}, 'hide');
+    assert.equal(scope.getActiveSummaryRecords().length, 0);
+    await scope.updateSummaryRecordLlmHidden(record.id, false);
+    approve('B', {}, 'hide');
+    assert.equal(scope.getSummaryRecordIndex()[0].llmHidden, true);
+    go('B', 0);
+    assert.equal(read().llmHidden, false);
+    await scope.updateSummaryRecordContent(record.id, 'new', { structuredSummary: {
+        version: 5, data: normalizeStructuredSummaryData({ plot: ['new'] }) } });
+    assert.equal(plot(), 'new');
+    go('A', 1);
+    assert.equal(plot(), 'new');
 });
 
 test('atlas supplements keep chronological precedence without claiming message zero', () => {

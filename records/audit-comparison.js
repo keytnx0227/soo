@@ -92,8 +92,8 @@ export async function showAuditComparison(review, index, owner) {
         setLayout(root.dataset.layout !== 'columns');
     };
     function render() {
-        const { item, check } = review[index];
-        root.querySelector('strong').textContent = item.label + (item.applied ? ' · 적용됨' : '');
+        const { item, check, inactive } = review[index];
+        root.querySelector('strong').textContent = item.label + (inactive ? ' · 비활성' : item.applied ? ' · 적용됨' : '');
         root.querySelector('header small').textContent = (index + 1) + ' / ' + review.length;
         select.parentElement.hidden = check.disabled;
         select.checked = check.checked;

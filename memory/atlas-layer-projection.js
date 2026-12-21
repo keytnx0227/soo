@@ -9,16 +9,18 @@ import { derivePerceptionAtlas } from './perception-memory.js';
 const DERIVE = { people: derivePeopleAtlas, items: deriveItemAtlas, commitments: deriveCommitmentAtlas, events: deriveEventAtlas, world: deriveWorldAtlas };
 
 // Only an explicitly reordered category uses virtual positions. Stored records and IDs stay intact.
-export function projectAtlasLayerCategory(category, { records, reviews, manual, corrections, moves, people, beforeStartId = null }) {
+export function projectAtlasLayerCategory(category, { records, reviews, manual, corrections, moves, people, beforeStartId = null, history }) {
     const entries = manual.map(entry => category === 'perceptions' && beforeStartId !== null && entry.appliedThroughId >= beforeStartId
         ? { ...entry, hasBaseline: false, facts: [], impression: null } : entry);
-    const layers = expandAtlasLayerOrder(buildAtlasLayers(category, { records, reviews, manual: entries, corrections }), moves);
+    const layers = expandAtlasLayerOrder(buildAtlasLayers(category, { records, reviews, manual: entries, corrections, history, beforeStartId }), moves);
     const ranges = {};
     const orderedRecords = [];
     const baselines = new Map();
     const adjustedCorrections = structuredClone(corrections);
+    const originals = new Map(entries.map(entry => [entry.id, entry]));
     let rank = 0;
     for (const layer of layers) {
+        if (layer.kind === 'audit' && !layer.active) continue;
         if (layer.records) {
             for (const record of layer.records) {
                 rank++;
@@ -30,7 +32,35 @@ export function projectAtlasLayerCategory(category, { records, reviews, manual, 
             ranges[rank] = { startId: layer.position, endId: layer.position };
             if (layer.kind === 'manual') baselines.set(layer.entityId, rank);
             if (layer.kind === 'correction') {
-                for (const path of Object.keys(layer.fields)) adjustedCorrections[layer.entityId].fields[path].appliedThroughId = rank;
+                for (const [path, field] of Object.entries(layer.fields)) {
+                    adjustedCorrections[layer.entityId].fields[path] = { ...field, appliedThroughId: rank };
+                }
+            }
+            if (layer.kind === 'audit') {
+                for (const change of layer.changes) {
+                    const { id, seq } = change;
+                    const original = corrections[id];
+                    if (change.action !== 'edit') {
+                        if (seq > (original?.visibilityAfter || 0)) {
+                            (adjustedCorrections[id] ||= { fields: {} }).llmHidden = change.action === 'hide';
+                        }
+                        continue;
+                    }
+                    const values = {};
+                    for (const [key, value] of Object.entries(change.values)) {
+                        if (seq <= (originals.get(id)?.auditAfter?.[key] || 0)) continue;
+                        if (category === 'perceptions') { values[key] = value; continue; }
+                        const field = original?.fields?.[key];
+                        if (seq <= (field?.auditAfter || 0)) continue;
+                        const correction = adjustedCorrections[id] ||= { fields: {} };
+                        correction.fields[key] = { value, locked: Boolean(field?.locked), appliedThroughId: rank,
+                            editedAt: change.at, auditSeq: seq };
+                    }
+                    if (Object.keys(values).length) orderedRecords.push({
+                        id: layer.id + ':' + id, startId: rank, endId: rank, auditPerception: { id, values,
+                            reordered: moves.some(move => move.id === layer.id || move.id === 'manual:' + id) },
+                    });
+                }
             }
         }
     }

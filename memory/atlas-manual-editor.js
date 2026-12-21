@@ -151,7 +151,8 @@ export async function showManualAtlasEntryEditor(category, entityId = null, { dr
         delete value.appliedThroughId;
         return value;
     }
-    if (current) await updateManualAtlasEntry(category, current.id, value);
+    if (current) await updateManualAtlasEntry(category, current.id, value, current,
+        () => getAtlasProjection({ includeAudit: false })[category].find(entry => entry.id === current.id));
     else await addManualAtlasEntry(category, value);
     return true;
 }

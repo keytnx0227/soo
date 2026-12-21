@@ -5,6 +5,7 @@ import { getAtlasProjection } from './atlas-projection-service.js';
 import { getAtlasLayerSnapshot, moveAtlasLayerAfter, resetAtlasLayerOrder, removeAtlasLayer, setAtlasLayerLocked } from './atlas-layer-service.js';
 import { renderRecordMemoryUpdateDetails } from '../records/record-memory-updates-view.js';
 import { translateAtlasReviewChanges } from '../translation/atlas-review-translation-service.js';
+import { showAuditHistory } from '../records/audit-history-view.js';
 
 const CATEGORIES = { people: '인물', items: '아이템', commitments: '서약 장부', events: '주요 사건', world: '세계 설정', perceptions: '인식' };
 const KINDS = { record: '레코드', review: '레코드 재검토', quick: '일괄 재검토', correction: '직접 수정', manual: '직접 작성' };
@@ -143,6 +144,7 @@ export async function showAtlasLayerDetails(category, id) {
     const snapshot = getAtlasLayerSnapshot(category);
     const layer = snapshot.layers.find(layer => layer.id === id);
     if (!layer) throw new Error('레이어가 변경되었습니다. 목록을 다시 열어주세요.');
+    if (layer.kind === 'audit') return showAuditHistory(layer.groupId, layer.seq);
     const names = entityNames(category);
     const title = layerTitle(layer, names);
     const host = document.createElement('div');
@@ -203,7 +205,10 @@ function entityNames(category) {
     return new Map([...(atlas[category] || []), ...(atlas.excluded?.[category] || [])].map(entry => [entry.id,
         category === 'perceptions' ? `${entry.observerName} → ${entry.subjectName}` : entry.name || entry.title || entry.keys?.join(', ') || entry.id]));
 }
-function layerTitle(layer, names) { return `${layer.kind === 'manual' && layer.category === 'perceptions' ? '직접 수정' : KINDS[layer.kind]} · ${layer.entityId ? names.get(layer.entityId) || layer.entityId : range({ startId: layer.records[0].startId, endId: layer.records.at(-1).endId })}`; }
+function layerTitle(layer, names) {
+    if (layer.kind === 'audit') return 'AI 점검 · v' + layer.number + (layer.active ? '' : ' · 비활성') + ' · ' + layer.title;
+    return `${layer.kind === 'manual' && layer.category === 'perceptions' ? '직접 수정' : KINDS[layer.kind]} · ${layer.entityId ? names.get(layer.entityId) || layer.entityId : range({ startId: layer.records[0].startId, endId: layer.records.at(-1).endId })}`;
+}
 function layerMeta(layer) { return layer.records ? `${layer.records.length}개 레코드` : `#${layer.position} 기준${layer.fields && Object.values(layer.fields).some(field => field.locked) ? ' · 잠금 포함' : ''}${layer.value?.allowAutoUpdate === false ? ' · 자동 갱신 꺼짐' : ''}`; }
 function canRemove(layer) { return ['review', 'quick', 'correction'].includes(layer.kind) || (layer.kind === 'manual' && layer.category === 'perceptions'); }
 function range(record) { return record.startId == null || record.endId == null ? '보충 기억' : `#${record.startId} ~ #${record.endId}`; }

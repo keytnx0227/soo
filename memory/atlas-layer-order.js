@@ -1,9 +1,22 @@
 import { compareAtlasSourceRecords } from './atlas-source-record.js';
+import { auditProjection } from '../records/audit-history.js';
 
 export const ATLAS_LAYER_CATEGORIES = ['people', 'items', 'commitments', 'events', 'world', 'perceptions'];
 
-export function buildAtlasLayers(category, { records = [], reviews = [], manual = [], corrections = {} } = {}) {
+export function buildAtlasLayers(category, { records = [], reviews = [], manual = [], corrections = {}, history, beforeStartId = null } = {}) {
     const layers = [];
+    // Keep inactive versions as anchors so checkout doesn't erase a custom order.
+    const versions = new Map();
+    for (const change of history ? auditProjection(history).atlas.get(category) || [] : []) {
+        if (beforeStartId !== null && change.position >= beforeStartId) continue;
+        if (!versions.has(change.seq)) versions.set(change.seq, {
+            id: 'audit:' + change.seq, kind: 'audit', category, groupId: change.groupId,
+            title: change.title, number: change.number, active: change.active,
+            position: change.position, seq: change.seq, changes: [],
+        });
+        versions.get(change.seq).changes.push(change);
+    }
+    layers.push(...versions.values());
     const batches = new Map();
     for (const record of [...records].sort(compareAtlasSourceRecords)) {
         const override = record.atlasReviewOverrides?.[category];
@@ -104,8 +117,8 @@ export function reanchorAtlasLayers(before, remaining, moves) {
 
 function position(record) { return Number(record.atlasReview || record.category ? record.appliedThroughId ?? record.endId : record.endId ?? record.position) || 0; }
 function compareLayers(a, b) {
-    const priority = { record: 0, review: 0, quick: 1, manual: 2, correction: 3 };
-    const delta = a.position - b.position || priority[a.kind] - priority[b.kind];
+    const priority = { record: 0, review: 0, quick: 1, manual: 2, correction: 3, audit: 4 };
+    const delta = a.position - b.position || priority[a.kind] - priority[b.kind] || (a.seq || 0) - (b.seq || 0);
     if (delta || !a.records || !b.records) return delta;
     return compareAtlasSourceRecords({ ...a.records[0], atlasReview: a.kind === 'quick' }, { ...b.records[0], atlasReview: b.kind === 'quick' });
 }

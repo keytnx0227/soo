@@ -1,4 +1,5 @@
 import { syncSummarizedMessageVisibility, unhideAllSummarizedMessages } from '../visibility/message-visibility.js';
+import { validateAuditHistory } from '../records/audit-history.js';
 
 const METADATA_KEY = 'sumi_chat_summarizer';
 const BACKUP_FORMAT = 'sumi-chat-summarizer-backup';
@@ -108,6 +109,7 @@ function validateChatData(value) {
         && !isPlainObject(value.recentRevisionConversation)) {
         throw new Error('백업 파일의 최근 수정 대화 형식이 올바르지 않습니다.');
     }
+    if (value.auditHistory !== undefined) validateAuditHistory(value.auditHistory);
     const normalized = structuredClone(value);
     delete normalized.compressionMode;
     return normalized;

@@ -3925,7 +3925,7 @@
 .stsm-summary-audit-archive {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 28px 28px;
+    grid-template-columns: minmax(0, 1fr) repeat(3, 28px);
     align-items: center;
     gap: 6px;
 }
@@ -3934,6 +3934,25 @@
     flex-direction: column;
     gap: 8px;
 }
+.stsm-audit-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; text-align: left; font-size: 13px; }
+.stsm-audit-history select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.stsm-audit-history [role="status"]:empty { display: none; }
+.stsm-audit-versions { display: grid; gap: 8px; }
+.stsm-audit-versions article {
+    padding: 12px;
+    background: color-mix(in srgb, var(--stsm-theme-field, var(--black10a)) 34%, var(--stsm-surface, transparent));
+    border-radius: 8px;
+    min-width: 0;
+}
+.stsm-audit-versions article.is-current { box-shadow: inset 3px 0 var(--stsm-accent-fill, currentColor); }
+.stsm-audit-versions :is(header, details > div) { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.stsm-audit-versions :is(small, summary) { color: var(--stsm-muted, inherit); font-size: 12px; }
+.stsm-audit-versions summary { cursor: pointer; margin-top: 6px; line-height: 1.65; }
+.stsm-audit-versions details > div { margin-top: 10px; }
+.stsm-audit-versions span { flex: 1 1 112px; overflow-wrap: anywhere; }
+.stsm-audit-versions .menu_button { width: auto; white-space: nowrap; font-size: 12px; margin-inline-start: auto; }
+.stsm-dialog-shell .stsm-audit-versions .menu_button:enabled { background: var(--stsm-theme-field, var(--black10a)); }
+.stsm-audit-versions .menu_button:disabled { opacity: 1; font-weight: 600; }
 .stsm-summary-audit .stsm-memory-message {
     padding: 8px 10px;
     border: 0;

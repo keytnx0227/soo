@@ -7,6 +7,7 @@ import { getExtensionState, beginOperation, endOperation } from '../core/extensi
 export function getAtlasLayerSnapshot(category) {
     if (!ATLAS_LAYER_CATEGORIES.includes(category)) throw new Error('지원하지 않는 도감입니다.');
     const sources = {
+        history: SillyTavern.getContext().chatMetadata.sumi_chat_summarizer?.auditHistory,
         records: filterLlmVisibleSummaryRecords(getSummaryRecords()),
         reviews: getAtlasReviewRecords().filter(record => record.category === category),
         manual: getManualAtlasEntries(category), corrections: getAtlasCorrections()[category] || {},
@@ -93,7 +94,7 @@ async function mutateLayers(snapshot, mutate, reanchor = false) {
     if (reanchor) {
         const stored = new Map(next.records.map(record => [record.id, record]));
         const records = snapshot.sources.records.map(record => ({ ...record, atlasReviewOverrides: stored.get(record.id)?.atlasReviewOverrides }));
-        const remaining = buildAtlasLayers(snapshot.category, { records,
+        const remaining = buildAtlasLayers(snapshot.category, { records, history: next.auditHistory,
             reviews: next.atlas.reviews, manual: next.atlas.manual[snapshot.category], corrections: next.atlas.corrections[snapshot.category] });
         next.atlas.layerOrders ||= {};
         next.atlas.layerOrders[snapshot.category] = reanchorAtlasLayers(snapshot.ordered, remaining, snapshot.moves);

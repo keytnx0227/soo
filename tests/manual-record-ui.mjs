@@ -14,6 +14,7 @@ for (const name of [
     'records/summary-combined-reading-view.js',
     'records/range-deletion-view.js',
     'records/summary-audit.js', 'records/summary-audit-view.js', 'records/audit-proposals.js', 'records/audit-comparison.js',
+    'records/audit-history.js', 'records/audit-history-view.js',
     'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'memory/atlas-editor.js', 'ui/popup-template.js',
     'ui/legacy-popup-layout.js', 'ui/appearance.js',
     'summary/compression-view.js',
@@ -366,13 +367,16 @@ try {
                     getSummaryRecordIndex: () => [{ id: 'preview-audit-first' }, { id: 'preview-audit-supplement' }],
                     buildSummaryContextDetails: () => ({ ...tokenFixture, previewBlocks: [...previewBlocks,
                         { kind: 'items', entryIds: ['pendant'], entryLabels: ['유리 장식'], entries: [facts.join('; ')] }] }),
-                    getAtlasProjection: () => ({ items: [{ id: 'pendant', facts }] }),
+                    getAtlasProjection: () => ({ items: [{ id: 'pendant', facts }], frontierId: 14 }),
+                    getAtlasEntityCorrection: () => null,
+                    invalidateAtlasProjection() {},
                     getAtlasCorrections: () => ({}),
                     getSummaryRecordsByIds: () => [auditRecord, { id: 'preview-audit-supplement', content: 'An extra note.' }],
-                    updateSummaryRecordLlmHidden: async (id, hidden) => { window.auditHidden = hidden; },
                     getSummaryRecord: id => id === auditRecord.id ? auditRecord : { id, content: 'An extra note.' },
-                    updateSummaryRecordContent: async (id, content, options) => {
-                        window.auditApplied = auditRecord.structuredSummary = options.structuredSummary;
+                    publishSummaryRecordsChanged: () => {
+                        const history = auditOwner.store.auditHistory;
+                        window.auditApplied = auditScope.projectAuditRecord(auditRecord, history).structuredSummary;
+                        window.auditHidden = auditScope.projectAuditRecord({ id: 'preview-audit-supplement', llmHidden: false }, history).llmHidden;
                     },
                     openSummaryRecordEditor: async id => { window.auditEditedRecord = id; },
                     beginOperation: () => Symbol(), endOperation() {},
@@ -387,13 +391,15 @@ try {
                         return '중복된 부분은 줄일 수 있어요. [R1] <b>literal</b> [R999]';
                     },
                 };
-                Object.assign(auditScope, load('records/audit-proposals.js', [
-                    'createAuditEditing', 'checkAuditProposal', 'applyAuditProposal', 'auditLabels', 'auditSavings',
-                ], auditScope));
-                Object.assign(auditScope, load('records/audit-comparison.js', ['showAuditComparison', 'highlightAuditChanges'], auditScope));
                 Object.assign(auditScope, load('records/summary-audit.js', [
                     'buildAuditRequest', 'createAuditConversation', 'deleteAuditConversation', 'readAuditConversations', 'saveAuditConversation',
                 ], auditScope));
+                Object.assign(auditScope, load('records/audit-history.js', ['auditCategories', 'auditPath', 'auditProjection', 'appendAuditVersion', 'checkoutAuditVersion', 'projectAuditRecord'], auditScope));
+                Object.assign(auditScope, load('records/audit-proposals.js', [
+                    'createAuditEditing', 'checkAuditProposal', 'applyAuditProposals', 'switchAuditVersion', 'auditLabels', 'auditSavings',
+                ], auditScope));
+                Object.assign(auditScope, load('records/audit-comparison.js', ['showAuditComparison', 'highlightAuditChanges'], auditScope));
+                Object.assign(auditScope, load('records/audit-history-view.js', ['showAuditHistory'], auditScope));
                 const { openSummaryAudit } = load('records/summary-audit-view.js', ['openSummaryAudit'], auditScope);
                 const { renderSummaryRecord, renderSummaryContextTokenUsage, showSummaryContextPreview } = load('records/records-view.js',
                     ['renderSummaryRecord', 'renderSummaryContextTokenUsage', 'showSummaryContextPreview'], {
@@ -1554,6 +1560,29 @@ try {
         await proposals.getByText(/숨김 · 적용됨/).waitFor();
         assert.equal(await page.evaluate(() => window.auditHidden), true);
         assert.deepEqual(await page.evaluate(() => window.auditApplied.data.plot), ['정원에서 첫 만남']);
+        const historyPanel = page.locator('.stsm-audit-history');
+        const closeHistory = page.locator('.test-popup:has(.stsm-audit-history) .test-submit');
+        await audit.getByLabel('AI 변경 이력').click();
+        await historyPanel.getByText('모두 되돌리기').waitFor();
+        assert.ok(await historyPanel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        await page.screenshot({ path: fileURLToPath(new URL(`audit-history-${width}.png`, output)), animations: 'disabled' });
+        await historyPanel.getByText('모두 되돌리기').click();
+        await historyPanel.getByText('이 버전으로').waitFor();
+        assert.equal(await page.evaluate(() => window.auditHidden), false);
+        assert.deepEqual(await page.evaluate(() => window.auditApplied.data.plot), ['First fixture meeting']);
+        await closeHistory.click();
+        await proposals.getByText(/숨김 · 비활성/).waitFor();
+        await proposals.locator('input:enabled').last().check();
+        await proposals.getByText('1건 적용').click();
+        await proposals.getByText(/내용 수정 · 적용됨/).waitFor();
+        await audit.getByLabel('AI 변경 이력').click();
+        await historyPanel.locator('[data-seq="2"]').getByText('현재').waitFor();
+        await page.screenshot({ path: fileURLToPath(new URL(`audit-branch-${width}.png`, output)), animations: 'disabled' });
+        await historyPanel.locator('[data-seq="1"]').getByText('이 버전으로').click();
+        await historyPanel.locator('[data-seq="1"]').getByText('현재').waitFor();
+        await closeHistory.click();
+        await proposals.getByText(/숨김 · 적용됨/).waitFor();
+        assert.equal(await page.evaluate(() => window.auditHidden), true);
         assert.equal(await audit.getByRole('button', { name: '대화 고정 해제' }).getAttribute('aria-pressed'), 'true');
         const messagesHeight = await audit.locator('.stsm-memory-messages').evaluate(el => el.offsetHeight);
         await archive.press('ArrowDown');

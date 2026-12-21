@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as order from '../memory/atlas-layer-order.js';
+import * as history from '../records/audit-history.js';
 import { captureAtlasAnchors } from '../memory/atlas-anchor-transaction.js';
 import * as adapter from '../memory/atlas-layer-projection.js';
 import { derivePeopleAtlas } from '../memory/people-memory.js';
@@ -22,6 +23,95 @@ const rec = (id, startId, endId, category, updates) => ({ id, type: 'summary', s
     structuredSummary: { data: { memoryUpdates: { [category]: updates } } } });
 const update = text => ({ created: [], updated: [{ targetId: 'ab', append: { facts: [text] } }] });
 const slot = { id: 'ab', observerId: 'a', subjectId: 'b', allowAutoUpdate: true, appliedThroughId: 99, hasBaseline: true, facts: [], impression: null };
+
+test('audit atlas layers preserve corrections and respect direct visibility', async () => {
+    const h = await harness({ records: [rec('r', 0, 9, 'people', { updated: [], created: [] })] });
+    const root = h.context.chatMetadata.sumi_chat_summarizer;
+    const apply = (id, action, values) => {
+        root.auditHistory = history.appendAuditVersion(root.auditHistory, { id, turns: [{ text: id }] },
+            [{ kind: 'people', id: 'a', action, values }], 9);
+        h.invalidateAtlasProjection();
+    };
+    const go = (id, seq) => {
+        root.auditHistory = history.checkoutAuditVersion(root.auditHistory, id, seq);
+        h.invalidateAtlasProjection();
+    };
+    const person = () => h.getAtlasProjection().people.find(p => p.id === 'a');
+    await h.saveAtlasEntityCorrection('people', 'a', { role: { value: 'original', locked: true, appliedThroughId: 9 } });
+    h.invalidateAtlasProjection();
+    apply('A', 'edit', { role: 'A' });
+    apply('B', 'edit', { role: 'B' });
+    assert.equal(person().role, 'B');
+    assert.equal(person().manualCorrections.role.locked, true);
+    go('A', 0);
+    assert.equal(person().role, 'B');
+    go('B', 0);
+    assert.equal(person().role, 'original');
+    go('A', 1);
+    await h.saveAtlasEntityCorrection('people', 'a', { role: { value: 'manual', appliedThroughId: 9 } });
+    go('B', 2);
+    assert.equal(person().role, 'manual');
+    apply('A', 'hide');
+    assert.ok(person().llmHidden);
+    await h.setAtlasEntityLlmHidden('people', 'a', false);
+    apply('B', 'hide');
+    assert.ok(person().llmHidden);
+    go('B', 0);
+    assert.equal(person().llmHidden, false);
+});
+
+test('shortened item facts keep future updates and resolve against the selected branch', async () => {
+    const h = await harness({ records: [
+        rec('r', 0, 9, 'items', { created: [{ sourceId: 'pendant', name: 'Pendant', facts: ['gift', 'in pocket'] }] }),
+        rec('new', 10, 19, 'items', { updated: [{ targetId: 'pendant', append: { facts: ['on desk'] } }] }),
+    ] });
+    const root = h.context.chatMetadata.sumi_chat_summarizer;
+    const session = { id: 'a', turns: [{ text: 'shorten' }] };
+    const change = fact => ({ kind: 'items', id: 'pendant', action: 'edit', values: { facts: [fact] } });
+    const facts = () => { h.invalidateAtlasProjection(); return h.getAtlasProjection().items[0].facts; };
+    root.auditHistory = history.appendAuditVersion(null, session, [change('keepsake')], 9);
+    assert.deepEqual(facts(), ['keepsake', 'on desk']);
+    root.auditHistory = history.checkoutAuditVersion(root.auditHistory, 'a', 0);
+    assert.deepEqual(facts(), ['gift', 'in pocket', 'on desk']);
+    root.auditHistory = history.appendAuditVersion(root.auditHistory, session, [change('alternate')], 19);
+    assert.deepEqual(facts(), ['alternate']);
+    root.auditHistory = history.checkoutAuditVersion(root.auditHistory, 'a', 1);
+    assert.deepEqual(facts(), ['keepsake', 'on desk']);
+    assert.deepEqual(h.getAtlasProjection({ beforeStartId: 9 }).items, []);
+    assert.deepEqual(h.getAtlasProjection({ beforeStartId: 10 }).items[0].facts, ['keepsake']);
+});
+
+test('perception audit facts can be moved before later records and deactivated', async () => {
+    const h = await harness({ records: [rec('r', 100, 109, 'perceptions', update('before')), rec('s', 110, 119, 'perceptions', update('later'))] });
+    const root = h.context.chatMetadata.sumi_chat_summarizer;
+    root.auditHistory = history.appendAuditVersion(null, { id: 'A', turns: [{ text: 'A' }] },
+        [{ kind: 'perceptions', id: 'ab', action: 'edit', values: { facts: [{ id: 'test', text: 'short' }] } }], 109);
+    const facts = () => h.getAtlasProjection().perceptions[0].facts.map(f => f.text);
+    assert.deepEqual(facts(), ['short', 'later']);
+    await h.moveAtlasLayerAfter(h.getAtlasLayerSnapshot('perceptions'), 'audit:1', 'record:s');
+    assert.deepEqual(facts(), ['short']);
+    const stored = h.context.chatMetadata.sumi_chat_summarizer;
+    stored.auditHistory = history.checkoutAuditVersion(stored.auditHistory, 'A', 0);
+    h.invalidateAtlasProjection();
+    assert.deepEqual(facts(), ['before', 'later']);
+});
+
+test('editing an impression while audit facts are active does not overwrite the original facts', async () => {
+    const h = await harness({ records: [rec('r', 100, 109, 'perceptions', update('original'))] });
+    const root = h.context.chatMetadata.sumi_chat_summarizer;
+    root.auditHistory = history.appendAuditVersion(null, { id: 'A', turns: [{ text: 'A' }] },
+        [{ kind: 'perceptions', id: 'ab', action: 'edit', values: { facts: [{ id: 'test', text: 'short' }] } }], 109);
+    const current = h.getAtlasProjection().perceptions[0];
+    await h.updateManualAtlasEntry('perceptions', 'ab', { facts: current.facts, impression: 'manual', appliedThroughId: 109 },
+        current, () => h.getAtlasProjection({ includeAudit: false }).perceptions[0]);
+    h.invalidateAtlasProjection();
+    assert.equal(h.getAtlasProjection().perceptions[0].facts[0].text, 'short');
+    root.auditHistory = history.checkoutAuditVersion(root.auditHistory, 'A', 0);
+    h.invalidateAtlasProjection();
+    const restored = h.getAtlasProjection().perceptions[0];
+    assert.equal(restored.facts[0].text, 'original');
+    assert.equal(restored.impression, 'manual');
+});
 
 test('anchor capture does no record work without custom order', () => {
     const root = {};
@@ -67,7 +157,7 @@ async function harness({ records = [], reviews = [], slots = [slot], corrections
         saveMetadata: async () => { if (fail) throw new Error('save failed'); } };
     let counter = 0;
     let operation = null;
-    const scope = { ...order, ...adapter, structuredClone, derivePeopleAtlas, deriveItemAtlas, deriveCommitmentAtlas, deriveEventAtlas, deriveWorldAtlas, derivePerceptionAtlas, applyAtlasCorrections,
+    const scope = { ...order, ...adapter, ...history, structuredClone, derivePeopleAtlas, deriveItemAtlas, deriveCommitmentAtlas, deriveEventAtlas, deriveWorldAtlas, derivePerceptionAtlas, applyAtlasCorrections,
         captureAtlasAnchors, createId: () => `new-${++counter}`, SillyTavern: { getContext: () => context }, window: { dispatchEvent() {} }, CustomEvent: class {},
         getSummaryRecords: () => structuredClone(context.chatMetadata.sumi_chat_summarizer.records), filterLlmVisibleSummaryRecords: records => records.filter(record => !record.llmHidden),
         getExtensionState: () => ({ operation }), beginOperation: () => { operation = {}; return operation; }, endOperation: () => { operation = null; },

@@ -25,6 +25,14 @@ export function derivePerceptionAtlas(records, slots, people, { beforeStartId = 
         if (record.manualSource) continue;
         const range = getAtlasSourceRange(record);
         const effectiveId = Number(record.atlasReview ? record.appliedThroughId : record.endId ?? record.position) || 0;
+        if (record.auditPerception) {
+            const { id, values } = record.auditPerception;
+            const slot = byId.get(id);
+            if (slot && (!record.auditPerception.reordered || !baselines.get(id) || effectiveId > slot.appliedThroughId)) {
+                Object.assign(slot, structuredClone(values));
+            }
+            continue;
+        }
         for (const update of record.structuredSummary?.data?.memoryUpdates?.perceptions?.updated || []) {
             const slot = byId.get(update.targetId);
             const skip = (reason, factId = null) => skippedUpdates.push({ sourceRecordId: record.id, targetId: update.targetId, factId, range, reason });

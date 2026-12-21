@@ -112,13 +112,20 @@ export async function showAtlasEditor(category, entityId) {
             && form.querySelector('[data-atlas-field="importance"] select').value === 'minor'
             ? null
             : value;
+        const locked = editor.querySelector('[data-field-lock]').checked;
+        const path = definition.path;
+        if (current.manualCorrections?.[path]?.auditSeq && valuesEqual(normalizedValue, getPath(current, path))
+            && locked === Boolean(existing[path]?.locked)) {
+            if (existing[path]) fields[path] = existing[path];
+            continue;
+        }
         preserveOrCreateCorrection({
             fields,
             path: definition.path,
             value: normalizedValue,
-            rawValue: getPath(raw, definition.path),
-            locked: editor.querySelector('[data-field-lock]').checked,
-            existing: existing[definition.path],
+            rawValue: current.manualCorrections?.[path]?.auditSeq ? undefined : getPath(raw, path),
+            locked,
+            existing: current.manualCorrections?.[path]?.auditSeq ? undefined : existing[path],
             frontierId: currentProjection.frontierId,
         });
     }
@@ -168,9 +175,9 @@ export async function setAtlasFieldValues(category, entityId, values) {
             fields,
             path,
             value,
-            rawValue: getPath(raw, path),
+            rawValue: current.manualCorrections?.[path]?.auditSeq ? undefined : getPath(raw, path),
             locked: Boolean(fields[path]?.locked),
-            existing: fields[path],
+            existing: current.manualCorrections?.[path]?.auditSeq ? undefined : fields[path],
             frontierId: currentProjection.frontierId,
         });
     }
