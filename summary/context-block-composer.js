@@ -16,9 +16,9 @@ export function buildContextBlockComposition(budget = Infinity, {
     messages = SillyTavern.getContext().chat,
     blockKinds = null,
     includePreviewBlocks = false,
+    atlas = getLlmVisibleAtlasProjection(),
 } = {}) {
     const settings = getSettings().summarization;
-    const atlas = getLlmVisibleAtlasProjection();
     const peopleRetrieval = evaluatePeopleRetrieval({
         people: atlas.people,
         messages,

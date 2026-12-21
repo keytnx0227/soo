@@ -72,6 +72,52 @@ async function loadRecordContextComposer(scope) {
     });
 }
 
+test('audit token preview counts full and custom output independently and re-trims without committing', async () => {
+    const { scope, context, settings, add } = await setup();
+    const template = { kind: 'records', enabled: true, entryTemplate: '{{sumiRecordContent}}' };
+    Object.assign(settings.summarization, {
+        contextBlocks: [template], worldOutput: { mode: 'summary' }, injectionMaxTokens: 10,
+        summaryContentTemplate: '{{#sumiSummaryPlot}}{{value}}{{/sumiSummaryPlot}}{{#sumiSummaryQuotes}}{{text}}{{/sumiSummaryQuotes}}',
+        summaryOutputSections: { quotes: false }, personRetrieval: {}, worldRetrieval: {},
+    });
+    await add('old', 0, 4);
+    const record = await scope.addSummaryRecord({ startId: 5, endId: 9, structuredSummary: { version: 5,
+        data: normalizeStructuredSummaryData({ plot: ['123456789'], quotes: [{ speaker: 'A', text: 'Hidden quote' }] }) } });
+    const atlas = { items: [{ id: 'glass', name: 'Glass', facts: ['old'] }] };
+    const owner = { store: context.chatMetadata.sumi_chat_summarizer };
+    const count = value => value.length;
+    const composer = await loadRecordContextComposer(scope);
+    Object.assign(composer, { getSettings: scope.getSettings, getTokenCount: count, getTokenCountAsync: count,
+        evaluatePeopleRetrieval: () => [], evaluateWorldRetrieval: () => [], getPeopleRetrievalMetadata: () => ({}), composeAtomicContext });
+    const api = { ...scope, ...composer, getTokenCount: count, getAtlasProjection: () => ({ ...atlas, frontierId: 9 }),
+        getDefaultSummaryContextBlocks: () => [template, { kind: 'items', enabled: true, entryTemplate: '{{sumiItemFactsValue}}' }],
+        checkGenerationOwner() {}, getAtlasCorrections: () => ({}), getLlmVisibleAtlasProjection: () => atlas,
+        COMPRESSION_MODES: { SEGMENTED: 'segmented' }, selectSegmentedRecallWithinBudget,
+        isExtensionEnabled: () => true, getGenerationSearchMessages: () => [], retrieveLongTermRecords: () => ({ selected: [] }),
+        resolveSegmentedRecall, finalizeRetrievalResult: r => r, stageGenerationRetrieval: () => assert.fail('preview altered generation') };
+    await loadModule('../summary/summary-context.js', api);
+    await loadModule('../records/audit-proposals.js', api);
+    await loadModule('../records/audit-token-preview.js', api);
+    const source = JSON.stringify(owner.store);
+    const quote = { kind: 'records', id: record.id, before: { quotes: ['A: Hidden quote'] }, fields: { quotes: ['A: Hi'] } };
+    const [full, current] = api.auditEntryCounts(quote, owner);
+    assert.ok(full[1] > full[2]);
+    assert.equal(current[1], current[2]);
+    const [itemFull, itemDisabled] = api.auditEntryCounts({ kind: 'items', id: 'glass', before: { facts: ['old'] }, fields: { facts: ['x'] } }, owner);
+    assert.deepEqual(Array.from(itemFull).slice(1), [3, 1]);
+    assert.deepEqual(Array.from(itemDisabled).slice(1), [0, 0]);
+    const session = { id: 'test', turns: [{ text: 'shorten' }] };
+    const block = { ...template, entryIds: [record.id] };
+    const editing = api.createAuditEditing(session, [block]);
+    editing.entry(block, 0, record.content, 'R1');
+    const { proposals } = editing.parse('<proposals>[{"ref":"R1","action":"edit","fields":{"plot":["1234"]}}]</proposals>');
+    const [total, actual] = api.auditSelectionCounts(proposals, owner, session);
+    assert.deepEqual(Array.from(total).slice(1), [14, 9]);
+    assert.deepEqual(Array.from(actual).slice(1), [9, 9]);
+    assert.equal(JSON.stringify(owner.store), source);
+    assert.equal(scope.getSummaryRecord(record.id).content, '123456789');
+});
+
 test('record token detail traces only final, visible template output and is lazy', async () => {
     const { scope, settings, add } = await setup();
     settings.summarization.summaryContentTemplate = '{{#sumiSummaryPlot}}{{value}}{{/sumiSummaryPlot}}{{#sumiSummaryQuotes}}{{text}}{{/sumiSummaryQuotes}}';

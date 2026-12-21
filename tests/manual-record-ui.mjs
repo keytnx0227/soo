@@ -14,7 +14,7 @@ for (const name of [
     'records/summary-combined-reading-view.js',
     'records/range-deletion-view.js',
     'records/summary-audit.js', 'records/summary-audit-view.js', 'records/audit-proposals.js', 'records/audit-comparison.js',
-    'records/audit-history.js', 'records/audit-history-view.js',
+    'records/audit-history.js', 'records/audit-history-view.js', 'records/audit-token-preview.js',
     'records/manual-record-view.js', 'memory/atlas-manual-editor.js', 'memory/atlas-editor.js', 'ui/popup-template.js',
     'ui/legacy-popup-layout.js', 'ui/appearance.js',
     'summary/compression-view.js',
@@ -365,7 +365,10 @@ try {
                     getStringHash: value => value.length,
                     SillyTavern: { getContext: () => ({ chatId: 'audit-fixture', saveMetadata: async () => {} }) },
                     getSummaryRecordIndex: () => [{ id: 'preview-audit-first' }, { id: 'preview-audit-supplement' }],
-                    buildSummaryContextDetails: () => ({ ...tokenFixture, previewBlocks: [...previewBlocks,
+                    buildSummaryContextDetails: ({ auditPreview } = {}) => auditPreview ? {
+                        enabled: true, originalTokenCount: auditPreview.records.length ? 1130 : 1224,
+                        outputTokenCount: auditPreview.records.length ? 970 : 1000,
+                    } : ({ ...tokenFixture, previewBlocks: [...previewBlocks,
                         { kind: 'items', entryIds: ['pendant'], entryLabels: ['유리 장식'], entries: [facts.join('; ')] }] }),
                     getAtlasProjection: () => ({ items: [{ id: 'pendant', facts }], frontierId: 14 }),
                     getAtlasEntityCorrection: () => null,
@@ -396,8 +399,15 @@ try {
                 ], auditScope));
                 Object.assign(auditScope, load('records/audit-history.js', ['auditCategories', 'auditPath', 'auditProjection', 'appendAuditVersion', 'checkoutAuditVersion', 'projectAuditRecord'], auditScope));
                 Object.assign(auditScope, load('records/audit-proposals.js', [
-                    'createAuditEditing', 'checkAuditProposal', 'applyAuditProposals', 'switchAuditVersion', 'auditLabels', 'auditSavings',
+                    'createAuditEditing', 'checkAuditProposal', 'applyAuditProposals', 'switchAuditVersion', 'auditLabels', 'auditSavings', 'auditFieldValues', 'proposedHistory',
                 ], auditScope));
+                const templates = [{ kind: 'records', enabled: true, entryTemplate: '{{sumiRecordContent}}' },
+                    { kind: 'items', enabled: true, entryTemplate: '{{sumiItemFactsValue}}' }];
+                Object.assign(auditScope, load('records/audit-token-preview.js', ['auditEntryCounts', 'auditSelectionCounts', 'renderAuditCounts'], {
+                    ...auditScope, getDefaultSummaryContextBlocks: () => templates,
+                    getSettings: () => ({ summarization: { contextBlocks: templates, summaryContentTemplate: '{{#sumiSummaryPlot}}{{value}}{{/sumiSummaryPlot}}' } }),
+                    getLlmVisibleAtlasProjection: () => ({}), getSummaryRecords: opts => opts ? [auditRecord] : [],
+                }));
                 Object.assign(auditScope, load('records/audit-comparison.js', ['showAuditComparison', 'highlightAuditChanges'], auditScope));
                 Object.assign(auditScope, load('records/audit-history-view.js', ['showAuditHistory'], auditScope));
                 const { openSummaryAudit } = load('records/summary-audit-view.js', ['openSummaryAudit'], auditScope);
@@ -1508,12 +1518,17 @@ try {
         const proposals = audit.locator('.stsm-audit-proposals');
         await proposals.getByText('크게 보기').first().click();
         const reader = page.locator('.stsm-audit-reader');
+        const entryCounts = reader.locator('[data-entry-tokens] b');
+        assert.equal(await entryCounts.count(), 2);
+        const originalCounts = await entryCounts.allTextContents();
         assert.equal(await reader.locator('del').textContent(), 'First fixture');
         assert.equal(await reader.locator('ins').textContent(), 'Garden');
         await reader.locator('input').check();
+        await reader.getByText('1,000 → 970').waitFor();
         await reader.getByText('번역', { exact: true }).click();
         await reader.getByText('원문', { exact: true }).waitFor();
         assert.equal(await reader.locator('ins').textContent(), '정원에서의');
+        assert.deepEqual(await entryCounts.allTextContents(), originalCounts);
         const stacked = width < 490;
         const columnCount = () => reader.locator('.stsm-audit-diff').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
         await reader.getByLabel(stacked ? '좌우로 보기' : '상하로 보기').click();
@@ -1556,6 +1571,9 @@ try {
         assert.equal(await page.evaluate(() => window.auditApplied), undefined);
         await proposals.getByText('전체 선택').click();
         await proposals.locator('input').last().uncheck();
+        await proposals.getByText('1,224 → 1,130').waitFor();
+        await proposals.getByText('1,000 → 970').waitFor();
+        await page.screenshot({ path: fileURLToPath(new URL(`audit-tokens-${width}.png`, output)), animations: 'disabled' });
         await proposals.getByText('2건 적용').click();
         await proposals.getByText(/숨김 · 적용됨/).waitFor();
         assert.equal(await page.evaluate(() => window.auditHidden), true);

@@ -21,7 +21,7 @@ const isObject = value => value && typeof value === 'object' && !Array.isArray(v
 function snapshot(kind, id, atlas, cache) {
     if (!Object.hasOwn(auditCategories, kind) || typeof id !== 'string' || !id || Object.hasOwn(Object.prototype, id)) return null;
     const record = kind === 'records';
-    const entity = record ? (cache ? cache.records.get(id) : getSummaryRecord(id)) : atlas[kind]?.find(item => String(item.id) === id);
+    const entity = record ? (cache?.records ? cache.records.get(id) : getSummaryRecord(id)) : atlas[kind]?.find(item => String(item.id) === id);
     if (!entity) return null;
     const data = record ? entity.contentEdited ? { content: entity.content }
         : entity.compression?.data || entity.structuredSummary?.data || { content: entity.content } : entity;
@@ -150,9 +150,9 @@ export function auditSavings(item) {
     return count(item.before) - count(item.fields);
 }
 
-export function checkAuditProposal(item) {
-    const atlas = item.kind === 'records' ? null : getAtlasProjection();
-    const current = snapshot(item.kind, item.id, atlas);
+export function checkAuditProposal(item, cache) {
+    const atlas = item.kind === 'records' ? null : cache?.atlas ?? getAtlasProjection();
+    const current = snapshot(item.kind, item.id, atlas, cache);
     if (item.applied || !current || item.stamp !== current.stamp || current.hidden !== (item.action === 'show')) {
         throw new Error('원본이 변경되었거나 사라졌어요. 다시 점검해주세요.');
     }
@@ -161,23 +161,26 @@ export function checkAuditProposal(item) {
     return { ...current, frontier: atlas?.frontierId };
 }
 
-function versionChange(item) {
-    const { entity } = checkAuditProposal(item);
-    const change = { ...item };
-    if (item.action !== 'edit') return change;
+export function auditFieldValues(kind, fields, entity, before = {}) {
     const values = {};
-    for (const [key, value] of Object.entries(item.fields)) {
-        if (same(value, item.before[key])) continue;
+    for (const [key, value] of Object.entries(fields)) {
+        if (same(value, before[key])) continue;
         if (key === 'quotes') {
             values.quotes = value.map(line => {
                 const split = line.indexOf(':');
                 return { speaker: line.slice(0, split).trim(), text: line.slice(split + 1).trim() };
             });
-        } else if (item.kind === 'perceptions' && key === 'facts') {
+        } else if (kind === 'perceptions' && key === 'facts') {
             values.facts = value.map(text => ({ text, id: entity.facts.find(f => f.text === text)?.id || createId('perception-fact') }));
         } else values[key] = value;
     }
-    return { ...change, values };
+    return values;
+}
+
+function versionChange(item, cache) {
+    const { entity } = checkAuditProposal(item, cache);
+    if (item.action !== 'edit') return { ...item };
+    return { ...item, values: auditFieldValues(item.kind, item.fields, entity, item.before) };
 }
 
 // Write the new head and the chat's approval badges in a single metadata save.
@@ -201,11 +204,17 @@ async function persistHistory(owner, history, save) {
     window.dispatchEvent(new CustomEvent('stsm:atlas-changed'));
 }
 
-export async function applyAuditProposals(owner, session, items) {
+export function proposedHistory(owner, session, items) {
     checkGenerationOwner(owner);
     if (!items.length) throw new Error('적용할 변경을 선택해주세요.');
-    const changes = items.map(versionChange);
-    const history = appendAuditVersion(owner.store.auditHistory, session, changes, getAtlasProjection().frontierId);
+    const atlas = getAtlasProjection();
+    const cache = { atlas, corrections: getAtlasCorrections() };
+    const changes = items.map(item => versionChange(item, cache));
+    return appendAuditVersion(owner.store.auditHistory, session, changes, atlas.frontierId);
+}
+
+export async function applyAuditProposals(owner, session, items) {
+    const history = proposedHistory(owner, session, items);
     for (const item of items) {
         item.applied = true;
         item.versionSeq = history.sequence;

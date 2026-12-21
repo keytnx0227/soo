@@ -69,7 +69,12 @@ test('shortened item facts keep future updates and resolve against the selected 
     const session = { id: 'a', turns: [{ text: 'shorten' }] };
     const change = fact => ({ kind: 'items', id: 'pendant', action: 'edit', values: { facts: [fact] } });
     const facts = () => { h.invalidateAtlasProjection(); return h.getAtlasProjection().items[0].facts; };
-    root.auditHistory = history.appendAuditVersion(null, session, [change('keepsake')], 9);
+    const draft = history.appendAuditVersion(null, session, [change('keepsake')], 9);
+    const preview = h.getLlmVisibleAtlasProjection({ auditPreview: { history: draft, records: h.getSummaryRecords() } });
+    assert.deepEqual(preview.items[0].facts, ['keepsake', 'on desk']);
+    assert.deepEqual(h.getLlmVisibleAtlasProjection().items[0].facts, ['gift', 'in pocket', 'on desk']);
+    assert.equal(root.auditHistory, undefined);
+    root.auditHistory = draft;
     assert.deepEqual(facts(), ['keepsake', 'on desk']);
     root.auditHistory = history.checkoutAuditVersion(root.auditHistory, 'a', 0);
     assert.deepEqual(facts(), ['gift', 'in pocket', 'on desk']);

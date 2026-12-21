@@ -7,6 +7,7 @@ import { openSummaryRecordEditor } from './record-detail-view.js';
 import { showAuditComparison, highlightAuditChanges } from './audit-comparison.js';
 import { createAuditEditing, checkAuditProposal, applyAuditProposals, auditLabels, auditSavings } from './audit-proposals.js';
 import { showAuditHistory } from './audit-history-view.js';
+import { auditEntryCounts, auditSelectionCounts, renderAuditCounts } from './audit-token-preview.js';
 import { auditProjection } from './audit-history.js';
 import { getGenerationOwner, checkGenerationOwner } from './generation-conversation.js';
 import { buildAuditRequest, createAuditConversation, deleteAuditConversation, readAuditConversations, saveAuditConversation } from './summary-audit.js';
@@ -118,7 +119,7 @@ async function showSummaryAudit(owner) {
                 note.textContent = turn.warning;
                 article.append(note);
             }
-            if (turn.proposals?.length) article.append(proposalPanel(turn.proposals, runProposalTask, owner));
+            if (turn.proposals?.length) article.append(proposalPanel(turn.proposals, runProposalTask, owner, session));
             messages.append(article);
         }
         messages.scrollTop = messages.scrollHeight;
@@ -358,7 +359,7 @@ function renderAuditTurn(turn, references) {
     return article;
 }
 
-function proposalPanel(items, run, owner) {
+function proposalPanel(items, run, owner, session) {
     const panel = document.createElement('section');
     panel.className = 'stsm-audit-proposals';
     const selected = new Set();
@@ -369,6 +370,22 @@ function proposalPanel(items, run, owner) {
         panel.innerHTML = '<header><strong>수정 제안</strong><button type="button" class="menu_button">전체 선택</button></header>';
         const all = panel.querySelector('button');
         const pending = items.filter(item => !item.applied);
+        const totals = document.createElement('div');
+        totals.className = 'stsm-audit-counts';
+        totals.title = '현재 템플릿 기준 · 합본 전체는 예산 제한 전, 실제 출력은 회상과 토큰 제한 반영 후';
+        let timer;
+        let readerTotal;
+        const syncReader = () => {
+            if (!readerTotal) return;
+            readerTotal.hidden = !selected.size;
+            readerTotal.textContent = '';
+            if (totals.lastElementChild) {
+                const final = totals.lastElementChild.cloneNode(true);
+                final.firstChild.textContent = '선택 ' + selected.size + '건 · 합본';
+                readerTotal.append(final);
+            } else readerTotal.textContent = totals.textContent;
+        };
+        const bindReader = node => { readerTotal = node; syncReader(); };
         const footer = document.createElement('footer');
         footer.innerHTML = '<small></small><button type="button" class="menu_button stsm-run-button">선택 적용</button>';
         const apply = footer.querySelector('button');
@@ -378,8 +395,16 @@ function proposalPanel(items, run, owner) {
             footer.hidden = !pending.length;
             apply.disabled = !selected.size;
             apply.textContent = selected.size ? selected.size + '건 적용' : '선택 적용';
-            const total = [...selected].reduce((n, item) => n + auditSavings(item), 0);
-            footer.querySelector('small').textContent = selected.size ? '예상 ' + Math.abs(total).toLocaleString() + ' tokens ' + (total >= 0 ? '절약' : '증가') : '변경 부분 기준';
+            footer.querySelector('small').textContent = selected.size ? '합본 예상 토큰' : '변경 부분 기준';
+            clearTimeout(timer);
+            totals.hidden = !selected.size;
+            totals.textContent = '합본 계산 중…';
+            syncReader();
+            if (selected.size) timer = setTimeout(() => {
+                if (!totals.isConnected) return;
+                renderAuditCounts(totals, () => auditSelectionCounts(pending.filter(item => selected.has(item)), owner, session));
+                syncReader();
+            }, 200);
         };
         const checks = [];
         const review = [];
@@ -412,11 +437,12 @@ function proposalPanel(items, run, owner) {
                 expand.className = 'menu_button stsm-audit-expand';
                 expand.innerHTML = '<i class="fa-solid fa-expand" aria-hidden="true"></i>크게 보기';
                 const index = review.push({ item, check, inactive }) - 1;
-                expand.onclick = () => showAuditComparison(review, index, owner);
+                expand.onclick = () => showAuditComparison(review, index, owner, bindReader);
                 const details = document.createElement('details');
-                details.innerHTML = '<summary>변경 비교</summary>';
+                details.innerHTML = '<summary>변경 비교</summary><div class="stsm-audit-counts" title="항목 전체는 기본 템플릿의 모든 섹션, 현재 설정은 사용 중인 출력 옵션 기준"></div>';
                 details.ontoggle = () => {
                     if (details.open && !details.dataset.highlighted) {
+                        renderAuditCounts(details.querySelector('.stsm-audit-counts'), () => auditEntryCounts(item, owner));
                         for (const diff of details.querySelectorAll('.stsm-audit-diff')) {
                             const [before, after] = diff.querySelectorAll('p');
                             if (after) highlightAuditChanges(before, after);
@@ -476,7 +502,7 @@ function proposalPanel(items, run, owner) {
             }
             panel.append(row);
         }
-        panel.append(footer);
+        panel.append(totals, footer);
         update();
     }
     refresh();

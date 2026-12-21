@@ -22,11 +22,15 @@ let recordRenderCache = new Map();
 const normalizedStores = new WeakSet();
 window.addEventListener('stsm:records-changed', clearRecordRenderCache);
 
-export function getSummaryRecords() {
+export function getSummaryRecords({ previewHistory } = {}) {
     const store = getStore();
     const mode = resolveCompressionMode();
     const records = getModeRecords(store.records, mode);
     const renderSettings = getRecordRenderSettings();
+    if (previewHistory) {
+        renderSettings.auditHistory = previewHistory;
+        renderSettings.preview = true;
+    }
     return records.map(record => hydrateRecord(record, renderSettings, mode));
 }
 
@@ -971,7 +975,7 @@ function hydrateRecord(record, renderSettings = getRecordRenderSettings(), mode 
             content,
             contentHash: createContentHash(content),
         };
-        recordRenderCache.set(record.id, rendered);
+        if (!renderSettings.preview) recordRenderCache.set(record.id, rendered);
     }
     return {
         ...record,

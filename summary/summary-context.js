@@ -100,7 +100,7 @@ export function buildSummaryContext() {
     return buildSummaryContextDetails().content;
 }
 
-export function buildSummaryContextDetails({ includePreviewBlocks = false } = {}) {
+export function buildSummaryContextDetails({ includePreviewBlocks = false, auditPreview = null } = {}) {
     const settings = getSettings().summarization;
     if (!isExtensionEnabled()) {
         return createContextDetails({
@@ -110,7 +110,7 @@ export function buildSummaryContextDetails({ includePreviewBlocks = false } = {}
     }
     const context = SillyTavern.getContext();
     const contextMessages = getGenerationSearchMessages(context.chat);
-    const allRecords = filterLlmVisibleSummaryRecords(getSummaryRecords());
+    const allRecords = filterLlmVisibleSummaryRecords(auditPreview?.records ?? getSummaryRecords());
     const compressionMode = getCompressionMode();
     const recallOptions = {
         compressionTemplate: settings.compressionContentTemplate,
@@ -156,6 +156,7 @@ export function buildSummaryContextDetails({ includePreviewBlocks = false } = {}
             messages: contextMessages,
             blockKinds,
             includePreviewBlocks,
+            atlas: auditPreview?.atlas,
         });
         const omittedRetrieved = composition.omittedUnits
             .filter(unit => unit.retrieved)
@@ -175,7 +176,7 @@ export function buildSummaryContextDetails({ includePreviewBlocks = false } = {}
         omittedRecords: [],
         partialRecord: null,
     };
-    stageGenerationRetrieval(details.retrieval);
+    if (!auditPreview) stageGenerationRetrieval(details.retrieval);
     return details;
 }
 

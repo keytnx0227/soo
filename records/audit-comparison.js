@@ -2,6 +2,7 @@ import { Popup, POPUP_TYPE } from '../ui/extension-popup.js';
 import { translateReviewText } from '../translation/atlas-review-translation-service.js';
 import { checkGenerationOwner } from './generation-conversation.js';
 import { auditLabels } from './audit-proposals.js';
+import { auditEntryCounts, renderAuditCounts } from './audit-token-preview.js';
 
 // Match words, not spaces. Bound the alignment table for unusually long memory entries.
 export function changedRanges(left, right) {
@@ -61,7 +62,7 @@ export function highlightAuditChanges(before, after) {
     });
 }
 
-export async function showAuditComparison(review, index, owner) {
+export async function showAuditComparison(review, index, owner, bindReader) {
     const root = document.createElement('section');
     root.className = 'stsm-audit-reader';
     root.innerHTML = '<header><b>변경 비교</b>'
@@ -70,12 +71,16 @@ export async function showAuditComparison(review, index, owner) {
         + '<button type="button" class="menu_button" aria-label="이전 제안"><i class="fa-solid fa-chevron-left"></i></button><small></small>'
         + '<button type="button" class="menu_button" aria-label="다음 제안"><i class="fa-solid fa-chevron-right"></i></button></header>'
         + '<div class="stsm-audit-reader-title"><strong></strong><label><input type="checkbox">선택</label></div>'
+        + '<div class="stsm-audit-counts" data-entry-tokens title="항목 전체는 기본 템플릿의 모든 섹션, 현재 설정은 사용 중인 출력 옵션 기준"></div>'
+        + '<div class="stsm-audit-counts" data-selected-tokens hidden></div>'
         + '<small role="status"></small><section class="stsm-audit-reader-body" tabindex="0"></section>';
     const [layout, lang, prev, next] = root.querySelectorAll('button');
     const body = root.lastElementChild;
     const status = root.querySelector('[role="status"]');
     const select = root.querySelector('input');
     const cache = new Map();
+    const counts = new Map();
+    bindReader?.(root.querySelector('[data-selected-tokens]'));
     const format = value => Array.isArray(value) ? value.join('\n') : value;
     let translated = false;
     let preferTranslation = false;
@@ -93,6 +98,10 @@ export async function showAuditComparison(review, index, owner) {
     };
     function render() {
         const { item, check, inactive } = review[index];
+        renderAuditCounts(root.querySelector('[data-entry-tokens]'), () => {
+            if (!counts.has(index)) counts.set(index, auditEntryCounts(item, owner));
+            return counts.get(index);
+        });
         root.querySelector('strong').textContent = item.label + (inactive ? ' · 비활성' : item.applied ? ' · 적용됨' : '');
         root.querySelector('header small').textContent = (index + 1) + ' / ' + review.length;
         select.parentElement.hidden = check.disabled;
@@ -159,5 +168,6 @@ export async function showAuditComparison(review, index, owner) {
         await new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true, large: true }).show();
     } finally {
         resize.disconnect();
+        bindReader?.(null);
     }
 }

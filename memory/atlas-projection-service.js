@@ -21,6 +21,7 @@ export function invalidateAtlasProjection() {
 export function getAtlasProjection({
     includeCorrections = true,
     includeAudit = true,
+    auditPreview = null,
     excludeReviewIds = [],
     draftReviewRecords = [],
     draftRecordOverrides = [],
@@ -35,8 +36,8 @@ export function getAtlasProjection({
         : Number(beforeStartId);
     const hasCutoff = Number.isFinite(cutoff);
     const hasDraft = draftReviewRecords.length || draftRecordOverrides.length || draftRecords.length || excludeRecordCategory || hasCutoff;
-    if (excluded.size || hasDraft || !includeAudit) {
-        const records = [...getSummaryRecords(), ...draftRecords];
+    if (excluded.size || hasDraft || !includeAudit || auditPreview) {
+        const records = [...(auditPreview?.records ?? getSummaryRecords()), ...draftRecords];
         const sourceRecords = hasCutoff
             ? records.filter(record => Number(record.endId ?? record.position) < cutoff)
             : records;
@@ -53,7 +54,7 @@ export function getAtlasProjection({
             .filter(review => !excluded.has(review.id))
             .filter(review => !hasCutoff || Number(review.appliedThroughId ?? review.endId) < cutoff)
             .map(toAtlasSourceRecord);
-        const projection = buildAtlasProjection(summaryRecords, reviewRecords, { beforeStartId: cutoff, includeAudit });
+        const projection = buildAtlasProjection(summaryRecords, reviewRecords, { beforeStartId: cutoff, includeAudit, auditPreview });
         return finishProjection(projection, includeCorrections);
     }
     if (!cache || cachedChat !== chat) {
@@ -106,7 +107,7 @@ function prepareSummarySourceRecords(records, draftOverrides = [], excludeRecord
     });
 }
 
-function buildAtlasProjection(summaryRecords, reviewRecords, { beforeStartId = null, includeAudit = true } = {}) {
+function buildAtlasProjection(summaryRecords, reviewRecords, { beforeStartId = null, includeAudit = true, auditPreview = null } = {}) {
     const hasCutoff = Number.isFinite(beforeStartId);
     const manualEntries = Object.fromEntries(
         ['people', 'items', 'commitments', 'events', 'world']
@@ -152,7 +153,7 @@ function buildAtlasProjection(summaryRecords, reviewRecords, { beforeStartId = n
     };
     const orders = getAtlasLayerOrders();
     const corrections = getAtlasCorrections();
-    const history = includeAudit ? SillyTavern.getContext().chatMetadata?.sumi_chat_summarizer?.auditHistory : null;
+    const history = includeAudit ? auditPreview?.history ?? SillyTavern.getContext().chatMetadata?.sumi_chat_summarizer?.auditHistory : null;
     const audit = history && auditProjection(history);
     for (const category of Object.keys(projection.skippedUpdates)) {
         const moves = orders[category] || [];
